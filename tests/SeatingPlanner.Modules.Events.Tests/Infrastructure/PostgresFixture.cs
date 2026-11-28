@@ -20,9 +20,13 @@ public sealed class PostgresFixture : IAsyncLifetime
     // Same version as the Aspire AppHost (Aspire.Hosting.PostgreSQL 13.6.4), pinned by digest so a re-pushed tag cannot change it.
     private const string Image = "postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db";
 
-    private readonly ConcurrentBag<string> createdDatabases = [];
-    private PostgreSqlContainer? container;
-    private string serverConnectionString = null!;
+    // DROP DATABASE removes the database's files, which can exceed Npgsql's 30 s default on slow
+    // (e.g. WSL or tunnelled) test servers.
+    private const int DropDatabaseTimeoutSeconds = 120;
+
+    private readonly ConcurrentBag<string> _createdDatabases = [];
+    private PostgreSqlContainer? _container;
+    private string _serverConnectionString = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -31,33 +35,52 @@ public sealed class PostgresFixture : IAsyncLifetime
         if (!string.IsNullOrWhiteSpace(external))
         {
             EnsureLocalTestServer(external);
-            serverConnectionString = external;
+            _serverConnectionString = external;
             return;
         }
 
-        container = new PostgreSqlBuilder(Image).Build();
-        await container.StartAsync();
-        serverConnectionString = container.GetConnectionString();
+        _container = new PostgreSqlBuilder(Image).Build();
+        await _container.StartAsync();
+        _serverConnectionString = _container.GetConnectionString();
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (container is not null)
+        if (_container is not null)
         {
             // The databases disappear with the container.
-            await container.DisposeAsync();
+            await _container.DisposeAsync();
             return;
         }
 
         NpgsqlConnection.ClearAllPools();
 
-        await using var connection = new NpgsqlConnection(serverConnectionString);
-        await connection.OpenAsync();
+        // Drop each database on its own connection so that one failed or timed-out drop neither
+        // breaks the connection for the rest nor leaves the remaining databases behind.
+        var failures = new List<Exception>();
 
-        foreach (var database in createdDatabases)
+        foreach (var database in _createdDatabases)
         {
-            await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", connection);
-            await command.ExecuteNonQueryAsync();
+            try
+            {
+                await using var connection = new NpgsqlConnection(_serverConnectionString);
+                await connection.OpenAsync();
+
+                await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", connection)
+                {
+                    CommandTimeout = DropDatabaseTimeoutSeconds,
+                };
+                await command.ExecuteNonQueryAsync();
+            }
+            catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
+            {
+                failures.Add(new InvalidOperationException($"Could not drop test database '{database}'.", ex));
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            throw new AggregateException($"{failures.Count} of {_createdDatabases.Count} test databases were not dropped.", failures);
         }
     }
 
@@ -83,9 +106,9 @@ public sealed class PostgresFixture : IAsyncLifetime
     internal async Task<TestDatabase> CreateDatabaseAsync()
     {
         var name = $"events_test_{Guid.NewGuid():N}";
-        createdDatabases.Add(name);
+        _createdDatabases.Add(name);
 
-        var database = new TestDatabase(serverConnectionString, name);
+        var database = new TestDatabase(_serverConnectionString, name);
         await database.MigrateAsync();
         return database;
     }

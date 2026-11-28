@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { fetchEvents, type EventSummary } from './api';
 import { CreateEventForm } from './CreateEventForm';
 import './EventsList.css';
@@ -87,7 +88,9 @@ export function EventsList() {
         <ul className="events-list">
           {events.map((event) => (
             <li key={event.id} className="event-item">
-              <span className="event-name">{event.name}</span>
+              <Link className="event-link" to={`/events/${event.id}/attendees`}>
+                <span className="event-name">{event.name}</span>
+              </Link>
             </li>
           ))}
         </ul>

@@ -3,6 +3,36 @@ export interface EventSummary {
   name: string;
 }
 
+export interface EventDetails {
+  id: string;
+  name: string;
+}
+
+/** Thrown when the server answers 404 (unknown event). */
+export class NotFoundError extends Error {
+  constructor(message = 'Not found') {
+    super(message);
+    this.name = 'NotFoundError';
+  }
+}
+
+export async function fetchEvent(id: string, signal?: AbortSignal): Promise<EventDetails> {
+  const response = await fetch(`/api/events/${encodeURIComponent(id)}`, {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (response.status === 404) {
+    throw new NotFoundError('Event not found');
+  }
+
+  if (!response.ok) {
+    throw new Error(`Failed to load event (HTTP ${response.status})`);
+  }
+
+  return (await response.json()) as EventDetails;
+}
+
 export async function fetchEvents(signal?: AbortSignal): Promise<EventSummary[]> {
   const response = await fetch('/api/events', {
     headers: { Accept: 'application/json' },

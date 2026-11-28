@@ -9,6 +9,8 @@ internal sealed class EventsDbContext(DbContextOptions<EventsDbContext> options)
 
     public DbSet<Event> Events => Set<Event>();
 
+    public DbSet<Attendee> Attendees => Set<Attendee>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -22,6 +24,29 @@ internal sealed class EventsDbContext(DbContextOptions<EventsDbContext> options)
             entity.Property(e => e.Name)
                 .HasMaxLength(Event.NameMaxLength)
                 .IsRequired();
+        });
+
+        modelBuilder.Entity<Attendee>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+
+            entity.Property(a => a.Id).ValueGeneratedNever();
+
+            entity.Property(a => a.FullName)
+                .HasMaxLength(Attendee.FullNameMaxLength)
+                .IsRequired();
+
+            entity.Property(a => a.CreatedOn).IsRequired();
+
+            // Attendees belong to exactly one event and go away with it.
+            entity.HasOne<Event>()
+                .WithMany()
+                .HasForeignKey(a => a.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Cover the two supported sort orders of the per-event attendee list (Id is the tie-breaker).
+            entity.HasIndex(a => new { a.EventId, a.CreatedOn, a.Id });
+            entity.HasIndex(a => new { a.EventId, a.FullName, a.Id });
         });
     }
 }

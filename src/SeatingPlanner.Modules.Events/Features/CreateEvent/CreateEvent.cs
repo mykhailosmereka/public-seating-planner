@@ -37,8 +37,12 @@ internal static class CreateEvent
 
         // No unique index on Name, so concurrent requests can still race; this check covers the normal case.
         var lowered = name.ToLowerInvariant();
+        // Runs in the database: Npgsql translates ToLower() to SQL lower(). ToLowerInvariant(), ToLower(CultureInfo)
+        // and string.Equals(..., StringComparison) are not translatable, so these culture analyzers don't apply here.
+#pragma warning disable CA1304, CA1311, CA1862
         var exists = await db.Events
             .AnyAsync(e => e.Name.Trim().ToLower() == lowered, cancellationToken);
+#pragma warning restore CA1304, CA1311, CA1862
 
         if (exists)
         {

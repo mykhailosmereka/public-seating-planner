@@ -23,6 +23,31 @@ namespace SeatingPlanner.Modules.Events.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SeatingPlanner.Modules.Events.Domain.Attendee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId", "CreatedOn", "Id");
+
+                    b.HasIndex("EventId", "FullName", "Id");
+
+                    b.ToTable("Attendees", "events");
+                });
+
             modelBuilder.Entity("SeatingPlanner.Modules.Events.Domain.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -36,6 +61,15 @@ namespace SeatingPlanner.Modules.Events.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Events", "events");
+                });
+
+            modelBuilder.Entity("SeatingPlanner.Modules.Events.Domain.Attendee", b =>
+                {
+                    b.HasOne("SeatingPlanner.Modules.Events.Domain.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
