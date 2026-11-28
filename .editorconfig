@@ -17,6 +17,8 @@ trim_trailing_whitespace = false
 end_of_line = lf
 
 [*.cs]
+# CRLF in every checkout (enforced for git by .gitattributes), so dotnet format agrees on Windows and WSL.
+end_of_line = crlf
 # EF migrations are marked generated below, so these rules skip them.
 
 # Namespaces and usings

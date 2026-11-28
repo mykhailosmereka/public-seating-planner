@@ -7,7 +7,7 @@ namespace SeatingPlanner.MigrationService;
 /// Applies EF Core migrations for every module, seeds sample data in Development, then exits.
 /// The AppHost starts the Server only after this completes successfully.
 /// </summary>
-internal sealed class Worker(
+internal sealed partial class Worker(
     IServiceProvider serviceProvider,
     IHostEnvironment environment,
     IHostApplicationLifetime lifetime,
@@ -15,11 +15,11 @@ internal sealed class Worker(
 {
     public const string ActivitySourceName = "SeatingPlanner.MigrationService";
 
-    private static readonly ActivitySource ActivitySource = new(ActivitySourceName);
+    private static readonly ActivitySource _activitySource = new(ActivitySourceName);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var activity = ActivitySource.StartActivity("Migrating databases", ActivityKind.Client);
+        using var activity = _activitySource.StartActivity("Migrating databases", ActivityKind.Client);
 
         try
         {
@@ -28,12 +28,12 @@ internal sealed class Worker(
 
             foreach (var initializer in initializers)
             {
-                logger.LogInformation("Applying migrations for module {Module}", initializer.ModuleName);
+                LogApplyingMigrations(logger, initializer.ModuleName);
                 await initializer.MigrateAsync(stoppingToken);
 
                 if (environment.IsDevelopment())
                 {
-                    logger.LogInformation("Seeding development data for module {Module}", initializer.ModuleName);
+                    LogSeedingDevelopmentData(logger, initializer.ModuleName);
                     await initializer.SeedDevelopmentDataAsync(stoppingToken);
                 }
             }
@@ -41,7 +41,7 @@ internal sealed class Worker(
         catch (Exception ex)
         {
             activity?.AddException(ex);
-            logger.LogError(ex, "Database migration failed");
+            LogMigrationFailed(logger, ex);
 
             // A non-zero exit code makes Aspire's WaitForCompletion keep the Server from starting.
             Environment.ExitCode = 1;
@@ -49,4 +49,13 @@ internal sealed class Worker(
 
         lifetime.StopApplication();
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applying migrations for module {Module}")]
+    private static partial void LogApplyingMigrations(ILogger logger, string module);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Seeding development data for module {Module}")]
+    private static partial void LogSeedingDevelopmentData(ILogger logger, string module);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Database migration failed")]
+    private static partial void LogMigrationFailed(ILogger logger, Exception exception);
 }

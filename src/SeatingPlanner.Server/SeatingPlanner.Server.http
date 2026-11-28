@@ -14,3 +14,27 @@ Accept: application/json
 }
 
 ###
+
+### Seeded event "Annual Company Dinner" (60 attendees in Development)
+@EventId = 01a1ca7a-ae00-7b0f-9c06-2cc1ea1f1255
+
+GET {{Server_HostAddress}}/api/events/{{EventId}}
+Accept: application/json
+
+###
+
+GET {{Server_HostAddress}}/api/events/{{EventId}}/attendees
+Accept: application/json
+
+###
+
+GET {{Server_HostAddress}}/api/events/{{EventId}}/attendees?page=3&pageSize=25&sortBy=fullName&sortDirection=desc
+Accept: application/json
+
+###
+
+# Unknown event: 404 ProblemDetails
+GET {{Server_HostAddress}}/api/events/00000000-0000-7000-8000-000000000000/attendees
+Accept: application/json
+
+###

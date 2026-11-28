@@ -13,14 +13,14 @@ namespace SeatingPlanner.Modules.Events.Tests.Infrastructure;
 /// </summary>
 internal sealed class TestDatabase(string serverConnectionString, string databaseName)
 {
-    private readonly string connectionString =
+    private readonly string _connectionString =
         new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = databaseName }.ConnectionString;
 
     public EventsDbContext CreateDbContext()
     {
         // Mirrors SeatingPlanner.Shared.Persistence.ModuleDbContextExtensions.AddModuleDbContext.
         var options = new DbContextOptionsBuilder<EventsDbContext>()
-            .UseNpgsql(connectionString, npgsql =>
+            .UseNpgsql(_connectionString, npgsql =>
                 npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, EventsDbContext.Schema))
             .Options;
 
@@ -44,5 +44,19 @@ internal sealed class TestDatabase(string serverConnectionString, string databas
     {
         await using var db = CreateDbContext();
         return await db.Events.AsNoTracking().ToArrayAsync();
+    }
+
+    /// <summary>Inserts attendees; their events must already exist (seed them first).</summary>
+    public async Task SeedAsync(params Attendee[] attendees)
+    {
+        await using var db = CreateDbContext();
+        db.Attendees.AddRange(attendees);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<Attendee[]> GetAllAttendeesAsync()
+    {
+        await using var db = CreateDbContext();
+        return await db.Attendees.AsNoTracking().ToArrayAsync();
     }
 }

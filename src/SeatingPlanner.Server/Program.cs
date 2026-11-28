@@ -31,4 +31,8 @@ app.MapDefaultEndpoints();
 
 app.UseFileServer();
 
+// Client-side routes (e.g. /events/{id}/attendees) serve the SPA when the page is refreshed or deep-linked.
+// Unknown /api/* paths are excluded so they still return 404 instead of index.html.
+app.MapFallbackToFile("{*path:regex(^(?!api/).*$)}", "index.html");
+
 app.Run();

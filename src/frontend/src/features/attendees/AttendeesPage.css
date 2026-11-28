@@ -1,0 +1,119 @@
+.attendees-section {
+  width: 100%;
+  max-width: 720px;
+}
+
+.attendees-back-link {
+  align-self: flex-start;
+  color: var(--text-tertiary);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.attendees-back-link:hover {
+  text-decoration: underline;
+}
+
+.attendees-subtitle {
+  color: var(--text-tertiary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.attendees-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.attendees-empty {
+  margin: 0;
+  color: var(--text-tertiary);
+}
+
+.attendees-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.375rem;
+}
+
+.attendees-table[aria-busy='true'] tbody {
+  opacity: 0.6;
+}
+
+.attendees-table th {
+  text-align: left;
+  padding: 0 1rem;
+}
+
+.attendees-table td {
+  padding: 0.75rem 1rem;
+  background: var(--item-bg);
+  border-top: 1px solid var(--item-border);
+  border-bottom: 1px solid var(--item-border);
+}
+
+.attendees-table td:first-child {
+  border-left: 1px solid var(--item-border);
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+
+.attendees-table td:last-child {
+  border-right: 1px solid var(--item-border);
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.attendees-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.attendees-sort-button,
+.attendees-link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.attendees-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+}
+
+.attendees-sort-button:hover,
+.attendees-link-button {
+  text-decoration: underline;
+}
+
+.attendees-sort-indicator {
+  font-size: 0.65rem;
+  min-width: 0.65rem;
+}
+
+.attendees-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.attendees-page-info {
+  color: var(--text-tertiary);
+  font-size: 0.875rem;
+}

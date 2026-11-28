@@ -28,7 +28,6 @@
 .event-item {
   display: flex;
   align-items: center;
-  padding: 0.875rem 1rem;
   border-radius: 0.75rem;
   background: var(--item-bg);
   border: 1px solid var(--item-border);
@@ -38,6 +37,18 @@
 .event-item:hover {
   transform: translateX(4px);
   box-shadow: 0 4px 12px var(--card-hover-shadow);
+}
+
+.event-link {
+  flex: 1;
+  padding: 0.875rem 1rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: inherit;
+}
+
+.event-link:hover .event-name {
+  text-decoration: underline;
 }
 
 .event-name {

@@ -28,7 +28,7 @@
 ## Commands
 - Run everything: `dotnet run --project src/SeatingPlanner.AppHost`.
 - Run backend tests: `dotnet test --solution src/SeatingPlanner.slnx` (or `--project tests/<TestProject>`). Needs Docker for database-backed tests, unless `SEATINGPLANNER_TEST_POSTGRES` points at a test server (setup: `docs/running-tests.md`).
-- Frontend (`src/frontend`): `npm run build` (runs `tsc -b`, so it is also the typecheck) and `npm run lint`. There are no `test` or `typecheck` scripts.
+- Frontend (`src/frontend`): `npm test` (Vitest + React Testing Library, jsdom), `npm run build` (runs `tsc -b`, so it is also the typecheck) and `npm run lint`. There is no `typecheck` script.
 
 ## Git
 - Never commit or push without explicit approval.

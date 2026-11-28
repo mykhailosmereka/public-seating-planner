@@ -84,6 +84,7 @@
   "sandbox": {
     "enabled": true,
     "allowUnsandboxedCommands": false,
+    "excludedCommands": ["dotnet format src/SeatingPlanner.slnx --verify-no-changes"],
     "network": {
       "allowedDomains": [
         "api.anthropic.com",

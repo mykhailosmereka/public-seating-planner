@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SeatingPlanner.Modules.Events.Features.CreateEvent;
+using SeatingPlanner.Modules.Events.Features.GetEvent;
+using SeatingPlanner.Modules.Events.Features.GetEventAttendees;
 using SeatingPlanner.Modules.Events.Features.GetEvents;
 using SeatingPlanner.Modules.Events.Persistence;
 using SeatingPlanner.Shared.Persistence;
@@ -29,6 +31,8 @@ public static class EventsModule
 
         group.MapGetEvents();
         group.MapCreateEvent();
+        group.MapGetEvent();
+        group.MapGetEventAttendees();
 
         return endpoints;
     }
