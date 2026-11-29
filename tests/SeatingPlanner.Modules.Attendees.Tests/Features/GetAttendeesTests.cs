@@ -1,47 +1,73 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using SeatingPlanner.Modules.Events.Domain;
-using SeatingPlanner.Modules.Events.Features.GetEventAttendees;
-using SeatingPlanner.Modules.Events.Tests.Infrastructure;
-using static SeatingPlanner.Modules.Events.Features.GetEventAttendees.GetEventAttendees;
+using SeatingPlanner.Modules.Attendees.Domain;
+using SeatingPlanner.Modules.Attendees.Features.GetAttendees;
+using SeatingPlanner.Modules.Attendees.Tests.Infrastructure;
+using static SeatingPlanner.Modules.Attendees.Features.GetAttendees.GetAttendees;
 
-namespace SeatingPlanner.Modules.Events.Tests.Features;
+namespace SeatingPlanner.Modules.Attendees.Tests.Features;
 
 [Collection(PostgresCollection.Name)]
-public sealed class GetEventAttendeesTests(PostgresFixture postgres)
+public sealed class GetAttendeesTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset _baseTime = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task HandleAsync_WithUnknownEvent_ReturnsNotFoundProblem()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task HandleAsync_WithMissingInvalidOrEmptyEventId_ReturnsValidationProblem(string? eventId)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        await database.SeedAsync(Event.Create("Charity Gala"));
+        await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(Guid.CreateVersion7(), Query(), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(
+            new AttendeesQuery(eventId, null, null, null, null), db, CancellationToken);
 
         // Assert
-        var problem = result.Result.ShouldBeOfType<ProblemHttpResult>();
-        problem.StatusCode.ShouldBe(StatusCodes.Status404NotFound);
-        problem.ProblemDetails.Title.ShouldBe("Event not found");
+        var problem = result.Result.ShouldBeOfType<ValidationProblem>();
+        problem.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+        problem.ProblemDetails.Errors.ShouldContainKey("eventId");
+    }
+
+    [Theory]
+    [InlineData("D")]
+    [InlineData("N")]
+    [InlineData("B")]
+    public async Task HandleAsync_WithEventIdInAnyStandardGuidFormatOrCase_ReturnsThatEventsAttendees(string format)
+    {
+        // Arrange
+        var database = await postgres.CreateDatabaseAsync();
+        var (eventId, _) = await SeedAttendeesAsync(database, 3);
+        await using var db = database.CreateDbContext();
+        var rawEventId = eventId.ToString(format).ToUpperInvariant();
+
+        // Act
+        var result = await GetAttendees.HandleAsync(
+            new AttendeesQuery(rawEventId, null, null, null, null), db, CancellationToken);
+
+        // Assert
+        OkValue(result).TotalCount.ShouldBe(3);
     }
 
     [Fact]
     public async Task HandleAsync_WithEventWithoutAttendees_ReturnsOkWithEmptyPage()
     {
-        // Arrange
+        // Arrange: events are owned by the Events context, so an event this module has no
+        // attendees for (whether or not it exists) is just an empty list.
         var database = await postgres.CreateDatabaseAsync();
-        var @event = Event.Create("Charity Gala");
-        await database.SeedAsync(@event);
+        await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(@event.Id, Query(), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(Guid.CreateVersion7()), db, CancellationToken);
 
         // Assert
         var ok = result.Result.ShouldBeOfType<Ok<AttendeesPageResponse>>();
@@ -57,18 +83,17 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var gala = Event.Create("Charity Gala");
-        var dinner = Event.Create("Annual Company Dinner");
-        await database.SeedAsync(gala, dinner);
-        var galaAttendee = Attendee.Create(gala.Id, "Ada Lovelace", _baseTime);
+        var galaId = Guid.CreateVersion7();
+        var dinnerId = Guid.CreateVersion7();
+        var galaAttendee = Attendee.Create(galaId, "Ada Lovelace", _baseTime);
         await database.SeedAsync(
             galaAttendee,
-            Attendee.Create(dinner.Id, "Alan Turing", _baseTime),
-            Attendee.Create(dinner.Id, "Grace Hopper", _baseTime.AddMinutes(1)));
+            Attendee.Create(dinnerId, "Alan Turing", _baseTime),
+            Attendee.Create(dinnerId, "Grace Hopper", _baseTime.AddMinutes(1)));
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(gala.Id, Query(), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(galaId), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -82,11 +107,11 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var eventId = await SeedEventWithNamesInCreationOrderAsync(database, "Charlie", "Alice", "Bob");
+        var eventId = await SeedAttendeesInCreationOrderAsync(database, "Charlie", "Alice", "Bob");
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(eventId, Query(), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(eventId), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -100,12 +125,12 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var eventId = await SeedEventWithNamesInCreationOrderAsync(database, "Charlie", "Alice", "Bob");
+        var eventId = await SeedAttendeesInCreationOrderAsync(database, "Charlie", "Alice", "Bob");
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(
-            eventId, Query(sortBy: "createdOn", sortDirection: "desc"), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(
+            Query(eventId, sortBy: "createdOn", sortDirection: "desc"), db, CancellationToken);
 
         // Assert
         OkValue(result).Items.Select(a => a.FullName).ShouldBe(["Bob", "Alice", "Charlie"]);
@@ -122,12 +147,12 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var eventId = await SeedEventWithNamesInCreationOrderAsync(database, "Bob", "Charlie", "Alice");
+        var eventId = await SeedAttendeesInCreationOrderAsync(database, "Bob", "Charlie", "Alice");
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(
-            eventId, Query(sortBy: sortBy, sortDirection: sortDirection), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(
+            Query(eventId, sortBy: sortBy, sortDirection: sortDirection), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -143,17 +168,16 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var @event = Event.Create("Charity Gala");
-        await database.SeedAsync(@event);
+        var eventId = Guid.CreateVersion7();
         var lowId = Guid.Parse("01a1ca7b-0000-7000-8000-000000000001");
         var highId = Guid.Parse("01a1ca7b-0000-7000-8000-000000000002");
         await database.SeedAsync(
-            Attendee.Create(highId, @event.Id, "Same Name", _baseTime),
-            Attendee.Create(lowId, @event.Id, "Same Name", _baseTime));
+            Attendee.Create(highId, eventId, "Same Name", _baseTime),
+            Attendee.Create(lowId, eventId, "Same Name", _baseTime));
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(@event.Id, Query(sortBy: sortBy), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(eventId, sortBy: sortBy), db, CancellationToken);
 
         // Assert
         OkValue(result).Items.Select(a => a.Id).ShouldBe([lowId, highId]);
@@ -167,11 +191,11 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, attendees) = await SeedEventWithAttendeesAsync(database, 60);
+        var (eventId, attendees) = await SeedAttendeesAsync(database, 60);
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(eventId, Query(page: pageNumber), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(eventId, page: pageNumber), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -186,11 +210,11 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, _) = await SeedEventWithAttendeesAsync(database, 60);
+        var (eventId, _) = await SeedAttendeesAsync(database, 60);
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(eventId, Query(page: "4"), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(Query(eventId, page: "4"), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -204,13 +228,13 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, _) = await SeedEventWithAttendeesAsync(database, 3);
+        var (eventId, _) = await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
         var maxInt = int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(
-            eventId, Query(page: maxInt, pageSize: maxInt), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(
+            Query(eventId, page: maxInt, pageSize: maxInt), db, CancellationToken);
 
         // Assert
         var page = OkValue(result);
@@ -241,12 +265,12 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, _) = await SeedEventWithAttendeesAsync(database, 3);
+        var (eventId, _) = await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
 
         // Act
-        var result = await GetEventAttendees.HandleAsync(
-            eventId, new AttendeesQuery(page, pageSize, sortBy, sortDirection), db, CancellationToken);
+        var result = await GetAttendees.HandleAsync(
+            new AttendeesQuery(eventId.ToString(), page, pageSize, sortBy, sortDirection), db, CancellationToken);
 
         // Assert
         var response = OkValue(result);
@@ -262,11 +286,11 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, _) = await SeedEventWithAttendeesAsync(database, 3);
+        var (eventId, _) = await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
 
         // Act
-        await GetEventAttendees.HandleAsync(eventId, Query(), db, CancellationToken);
+        await GetAttendees.HandleAsync(Query(eventId), db, CancellationToken);
 
         // Assert
         db.ChangeTracker.Entries().ShouldBeEmpty();
@@ -277,49 +301,47 @@ public sealed class GetEventAttendeesTests(PostgresFixture postgres)
     {
         // Arrange
         var database = await postgres.CreateDatabaseAsync();
-        var (eventId, _) = await SeedEventWithAttendeesAsync(database, 3);
+        var (eventId, _) = await SeedAttendeesAsync(database, 3);
         await using var db = database.CreateDbContext();
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
         // Act
-        var exception = await Record.ExceptionAsync(() => GetEventAttendees.HandleAsync(eventId, Query(), db, cts.Token));
+        var exception = await Record.ExceptionAsync(() => GetAttendees.HandleAsync(Query(eventId), db, cts.Token));
 
         // Assert
         exception.ShouldBeAssignableTo<OperationCanceledException>();
     }
 
     private static AttendeesQuery Query(
-        string? page = null, string? pageSize = null, string? sortBy = null, string? sortDirection = null) =>
-        new(page, pageSize, sortBy, sortDirection);
+        Guid eventId, string? page = null, string? pageSize = null, string? sortBy = null, string? sortDirection = null) =>
+        new(eventId.ToString(), page, pageSize, sortBy, sortDirection);
 
-    private static AttendeesPageResponse OkValue(Results<Ok<AttendeesPageResponse>, ProblemHttpResult> result)
+    private static AttendeesPageResponse OkValue(Results<Ok<AttendeesPageResponse>, ValidationProblem> result)
     {
         var ok = result.Result.ShouldBeOfType<Ok<AttendeesPageResponse>>();
         ok.StatusCode.ShouldBe(StatusCodes.Status200OK);
         return ok.Value.ShouldNotBeNull();
     }
 
-    /// <summary>Seeds an event whose attendees were added one minute apart, in the given order.</summary>
-    private static async Task<Guid> SeedEventWithNamesInCreationOrderAsync(TestDatabase database, params string[] names)
+    /// <summary>Seeds attendees of a new event id, added one minute apart in the given order; returns the event id.</summary>
+    private static async Task<Guid> SeedAttendeesInCreationOrderAsync(TestDatabase database, params string[] names)
     {
-        var @event = Event.Create("Charity Gala");
-        await database.SeedAsync(@event);
+        var eventId = Guid.CreateVersion7();
         await database.SeedAsync(names
-            .Select((name, i) => Attendee.Create(@event.Id, name, _baseTime.AddMinutes(i)))
+            .Select((name, i) => Attendee.Create(eventId, name, _baseTime.AddMinutes(i)))
             .ToArray());
-        return @event.Id;
+        return eventId;
     }
 
-    /// <summary>Seeds an event with <paramref name="count"/> attendees, returned in CreatedOn order.</summary>
-    private static async Task<(Guid EventId, Attendee[] Attendees)> SeedEventWithAttendeesAsync(TestDatabase database, int count)
+    /// <summary>Seeds <paramref name="count"/> attendees of a new event id, returned in CreatedOn order.</summary>
+    private static async Task<(Guid EventId, Attendee[] Attendees)> SeedAttendeesAsync(TestDatabase database, int count)
     {
-        var @event = Event.Create("Annual Company Dinner");
-        await database.SeedAsync(@event);
+        var eventId = Guid.CreateVersion7();
         var attendees = Enumerable.Range(0, count)
-            .Select(i => Attendee.Create(@event.Id, $"Attendee {i:D2}", _baseTime.AddMinutes(i)))
+            .Select(i => Attendee.Create(eventId, $"Attendee {i:D2}", _baseTime.AddMinutes(i)))
             .ToArray();
         await database.SeedAsync(attendees);
-        return (@event.Id, attendees);
+        return (eventId, attendees);
     }
 }

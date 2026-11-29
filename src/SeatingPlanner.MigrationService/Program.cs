@@ -1,4 +1,5 @@
 using SeatingPlanner.MigrationService;
+using SeatingPlanner.Modules.Attendees;
 using SeatingPlanner.Modules.Events;
 
 var builder = Host.CreateApplicationBuilder(args);
@@ -10,6 +11,7 @@ builder.Services.AddOpenTelemetry()
 
 // Register every module that owns a database schema.
 builder.AddEventsModule();
+builder.AddAttendeesModule();
 
 builder.Services.AddHostedService<Worker>();
 

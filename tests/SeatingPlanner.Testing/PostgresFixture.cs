@@ -1,17 +1,23 @@
 using System.Collections.Concurrent;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Xunit;
 
-namespace SeatingPlanner.Modules.Events.Tests.Infrastructure;
+namespace SeatingPlanner.Testing;
 
 /// <summary>
-/// One PostgreSQL server shared by every test class in <see cref="PostgresCollection"/>.
-/// Each test gets its own database from <see cref="CreateDatabaseAsync"/>, so tests never see each other's data.
+/// One PostgreSQL server shared by every database-backed test class of a test project.
+/// Each test gets its own database from <see cref="NewDatabaseConnectionString"/>, so tests never see each other's data.
 /// </summary>
 /// <remarks>
+/// xUnit only finds collection definitions in the test assembly itself, so each test project declares its own
+/// <c>[CollectionDefinition]</c> with <c>ICollectionFixture&lt;PostgresFixture&gt;</c>, and its own
+/// <c>TestDatabase</c> that applies that module's migrations.
+/// <para>
 /// By default the server is a Testcontainers container (needs Docker). When
 /// <see cref="ConnectionStringVariable"/> is set, that existing server is used instead and every
 /// database created by the run is dropped afterwards. The user must be allowed to create databases.
+/// </para>
 /// </remarks>
 public sealed class PostgresFixture : IAsyncLifetime
 {
@@ -102,24 +108,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
-    /// <summary>Creates a fresh, fully migrated database for a single test.</summary>
-    internal async Task<TestDatabase> CreateDatabaseAsync()
+    /// <summary>
+    /// Connection string for a new, uniquely named database that does not exist yet; migrating creates it.
+    /// It is dropped after the run when an external server is used.
+    /// </summary>
+    public string NewDatabaseConnectionString()
     {
-        var name = $"events_test_{Guid.NewGuid():N}";
+        var name = $"seatingplanner_test_{Guid.NewGuid():N}";
         _createdDatabases.Add(name);
 
-        var database = new TestDatabase(_serverConnectionString, name);
-        await database.MigrateAsync();
-        return database;
+        return new NpgsqlConnectionStringBuilder(_serverConnectionString) { Database = name }.ConnectionString;
     }
-}
-
-/// <summary>
-/// Put database-backed test classes in this collection: <c>[Collection(PostgresCollection.Name)]</c>.
-/// Pure unit tests (e.g. domain) stay outside it, so they run without a database.
-/// </summary>
-[CollectionDefinition(Name)]
-public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>
-{
-    public const string Name = "Postgres";
 }

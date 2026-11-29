@@ -4,16 +4,20 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using SeatingPlanner.Modules.Events.Domain;
-using SeatingPlanner.Modules.Events.Persistence;
+using SeatingPlanner.Modules.Attendees.Domain;
+using SeatingPlanner.Modules.Attendees.Persistence;
 
-namespace SeatingPlanner.Modules.Events.Features.GetEventAttendees;
+namespace SeatingPlanner.Modules.Attendees.Features.GetAttendees;
 
 /// <summary>
-/// GET /api/events/{eventId}/attendees — one page of an event's attendees, sortable by date added or full name.
-/// Invalid or missing paging/sorting values are clamped to defaults rather than rejected.
+/// GET /api/attendees?eventId={eventId} — one page of an event's attendees, sortable by date added or full name.
+/// The event id is required. Invalid or missing paging/sorting values are clamped to defaults rather than rejected.
 /// </summary>
-internal static class GetEventAttendees
+/// <remarks>
+/// Events are owned by the Events context, so this slice does not check that the event exists:
+/// an unknown event simply has no attendees.
+/// </remarks>
+internal static class GetAttendees
 {
     public const int DefaultPageSize = 25;
     public const int MaxPageSize = 100;
@@ -22,8 +26,11 @@ internal static class GetEventAttendees
     public const string SortAscending = "asc";
     public const string SortDescending = "desc";
 
-    /// <summary>Raw query values; page and pageSize are strings so that non-numeric input is clamped too.</summary>
-    public sealed record AttendeesQuery(string? Page, string? PageSize, string? SortBy, string? SortDirection);
+    /// <summary>
+    /// Raw query values. All are strings so that the handler validates the event id and clamps
+    /// non-numeric paging input itself, instead of the framework rejecting it.
+    /// </summary>
+    public sealed record AttendeesQuery(string? EventId, string? Page, string? PageSize, string? SortBy, string? SortDirection);
 
     public sealed record AttendeeResponse(Guid Id, string FullName, DateTimeOffset CreatedOn);
 
@@ -36,31 +43,29 @@ internal static class GetEventAttendees
         string SortBy,
         string SortDirection);
 
-    public static RouteHandlerBuilder MapGetEventAttendees(this IEndpointRouteBuilder group) =>
-        group.MapGet("/{eventId:guid}/attendees", HandleAsync)
-            .WithName("GetEventAttendees")
-            .WithSummary("Lists one page of an event's attendees. Query: page, pageSize (max 100), " +
-                "sortBy (createdOn|fullName), sortDirection (asc|desc). Invalid values fall back to defaults.");
+    public static RouteHandlerBuilder MapGetAttendees(this IEndpointRouteBuilder group) =>
+        group.MapGet("/", HandleAsync)
+            .WithName("GetAttendees")
+            .WithSummary("Lists one page of an event's attendees. Query: eventId (required), page, pageSize (max 100), " +
+                "sortBy (createdOn|fullName), sortDirection (asc|desc). Invalid paging or sorting values fall back to defaults.");
 
-    internal static async Task<Results<Ok<AttendeesPageResponse>, ProblemHttpResult>> HandleAsync(
-        Guid eventId,
+    internal static async Task<Results<Ok<AttendeesPageResponse>, ValidationProblem>> HandleAsync(
         [AsParameters] AttendeesQuery query,
-        EventsDbContext db,
+        AttendeesDbContext db,
         CancellationToken cancellationToken)
     {
+        if (!Guid.TryParse(query.EventId, CultureInfo.InvariantCulture, out var eventId) || eventId == Guid.Empty)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["eventId"] = ["A valid, non-empty event id is required."],
+            });
+        }
+
         var page = ParsePositiveInt(query.Page) ?? 1;
         var pageSize = Math.Min(ParsePositiveInt(query.PageSize) ?? DefaultPageSize, MaxPageSize);
         var sortByFullName = string.Equals(query.SortBy, SortByFullName, StringComparison.OrdinalIgnoreCase);
         var descending = string.Equals(query.SortDirection, SortDescending, StringComparison.OrdinalIgnoreCase);
-
-        var eventExists = await db.Events.AnyAsync(e => e.Id == eventId, cancellationToken);
-        if (!eventExists)
-        {
-            return TypedResults.Problem(
-                statusCode: StatusCodes.Status404NotFound,
-                title: "Event not found",
-                detail: $"No event with id '{eventId}' exists.");
-        }
 
         var attendees = db.Attendees.AsNoTracking().Where(a => a.EventId == eventId);
 

@@ -70,7 +70,7 @@ docker run -d --name seatingplanner-tests-pg \
 
 - `127.0.0.1:` keeps the port off your network. Never publish it as `-p 54329:5432`.
 - The superuser password is random and not stored anywhere. Admin access works without it via `docker exec … psql -U postgres`.
-- Use the same image digest as `PostgresFixture` (`tests/SeatingPlanner.Modules.Events.Tests/Infrastructure/PostgresFixture.cs`).
+- Use the same image digest as `PostgresFixture` (`tests/SeatingPlanner.Testing/PostgresFixture.cs`).
 
 ### 3.2 Create the restricted test role
 

@@ -23,18 +23,24 @@ Accept: application/json
 
 ###
 
-GET {{Server_HostAddress}}/api/events/{{EventId}}/attendees
+GET {{Server_HostAddress}}/api/attendees?eventId={{EventId}}
 Accept: application/json
 
 ###
 
-GET {{Server_HostAddress}}/api/events/{{EventId}}/attendees?page=3&pageSize=25&sortBy=fullName&sortDirection=desc
+GET {{Server_HostAddress}}/api/attendees?eventId={{EventId}}&page=3&pageSize=25&sortBy=fullName&sortDirection=desc
 Accept: application/json
 
 ###
 
-# Unknown event: 404 ProblemDetails
-GET {{Server_HostAddress}}/api/events/00000000-0000-7000-8000-000000000000/attendees
+# Unknown event: an empty page (Attendees doesn't know which events exist)
+GET {{Server_HostAddress}}/api/attendees?eventId=00000000-0000-7000-8000-000000000000
+Accept: application/json
+
+###
+
+# Missing eventId: 400 ValidationProblem
+GET {{Server_HostAddress}}/api/attendees
 Accept: application/json
 
 ###

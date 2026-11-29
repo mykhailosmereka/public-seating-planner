@@ -14,7 +14,7 @@ interface FakeServerOptions {
 }
 
 /**
- * A fake backend: answers GET /api/events/{id} and GET /api/events/{id}/attendees,
+ * A fake backend: answers GET /api/events/{id} and GET /api/attendees?eventId={id},
  * clamping query values the same way the real endpoint does.
  */
 function stubServer({ totalCount = 60, eventStatus = 200, attendeesStatus = 200 }: FakeServerOptions = {}) {
@@ -27,7 +27,7 @@ function stubServer({ totalCount = 60, eventStatus = 200, attendeesStatus = 200 
         : new Response(null, { status: eventStatus });
     }
 
-    if (url.pathname === `/api/events/${EVENT_ID}/attendees`) {
+    if (url.pathname === '/api/attendees' && url.searchParams.get('eventId') === EVENT_ID) {
       if (attendeesStatus !== 200) return new Response(null, { status: attendeesStatus });
 
       const requestedPage = Number(url.searchParams.get('page'));
@@ -55,7 +55,7 @@ function stubServer({ totalCount = 60, eventStatus = 200, attendeesStatus = 200 
 function attendeeRequests(fetchMock: ReturnType<typeof stubServer>) {
   return fetchMock.mock.calls
     .map(([input]) => new URL(String(input), 'http://localhost'))
-    .filter((url) => url.pathname.endsWith('/attendees'));
+    .filter((url) => url.pathname === '/api/attendees');
 }
 
 function LocationDisplay() {
@@ -108,7 +108,8 @@ describe('AttendeesPage', () => {
   });
 
   it('shows "Event not found" with a link back when the event does not exist', async () => {
-    stubServer({ eventStatus: 404, attendeesStatus: 404 });
+    // The attendees API has no notion of a missing event and answers with an empty page.
+    stubServer({ eventStatus: 404, totalCount: 0 });
 
     renderPage();
 

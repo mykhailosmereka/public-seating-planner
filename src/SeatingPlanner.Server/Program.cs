@@ -1,3 +1,4 @@
+using SeatingPlanner.Modules.Attendees;
 using SeatingPlanner.Modules.Events;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,7 @@ builder.AddServiceDefaults();
 
 // Modules
 builder.AddEventsModule();
+builder.AddAttendeesModule();
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
@@ -26,6 +28,7 @@ if (app.Environment.IsDevelopment())
 
 var api = app.MapGroup("/api");
 api.MapEventsEndpoints();
+api.MapAttendeesEndpoints();
 
 app.MapDefaultEndpoints();
 

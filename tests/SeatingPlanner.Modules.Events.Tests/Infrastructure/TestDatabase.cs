@@ -11,10 +11,9 @@ namespace SeatingPlanner.Modules.Events.Tests.Infrastructure;
 /// Use a separate <see cref="EventsDbContext"/> for Arrange, Act and Assert so the
 /// change tracker never hides what was really persisted.
 /// </summary>
-internal sealed class TestDatabase(string serverConnectionString, string databaseName)
+internal sealed class TestDatabase(string connectionString)
 {
-    private readonly string _connectionString =
-        new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = databaseName }.ConnectionString;
+    private readonly string _connectionString = connectionString;
 
     public EventsDbContext CreateDbContext()
     {
@@ -46,17 +45,37 @@ internal sealed class TestDatabase(string serverConnectionString, string databas
         return await db.Events.AsNoTracking().ToArrayAsync();
     }
 
-    /// <summary>Inserts attendees; their events must already exist (seed them first).</summary>
-    public async Task SeedAsync(params Attendee[] attendees)
-    {
-        await using var db = CreateDbContext();
-        db.Attendees.AddRange(attendees);
-        await db.SaveChangesAsync();
-    }
+    /// <summary>Every table in the database, as "schema.table".</summary>
+    public Task<string[]> GetTablesAsync() =>
+        QueryStringsAsync(
+            """
+            SELECT table_schema || '.' || table_name
+            FROM information_schema.tables
+            WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+            """);
 
-    public async Task<Attendee[]> GetAllAttendeesAsync()
+    /// <summary>Every foreign key constraint in the database, as "schema.table.constraint".</summary>
+    public Task<string[]> GetForeignKeysAsync() =>
+        QueryStringsAsync(
+            """
+            SELECT table_schema || '.' || table_name || '.' || constraint_name
+            FROM information_schema.table_constraints
+            WHERE constraint_type = 'FOREIGN KEY'
+            """);
+
+    private async Task<string[]> QueryStringsAsync(string sql)
     {
-        await using var db = CreateDbContext();
-        return await db.Attendees.AsNoTracking().ToArrayAsync();
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+
+        var values = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            values.Add(reader.GetString(0));
+        }
+
+        return [.. values];
     }
 }
