@@ -1,11 +1,16 @@
 <Solution>
   <Folder Name="/Modules/">
+    <Project Path="SeatingPlanner.Modules.Attendees.Contracts/SeatingPlanner.Modules.Attendees.Contracts.csproj" />
     <Project Path="SeatingPlanner.Modules.Attendees/SeatingPlanner.Modules.Attendees.csproj" />
+    <Project Path="SeatingPlanner.Modules.Events.Contracts/SeatingPlanner.Modules.Events.Contracts.csproj" />
     <Project Path="SeatingPlanner.Modules.Events/SeatingPlanner.Modules.Events.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="../tests/SeatingPlanner.Architecture.Tests/SeatingPlanner.Architecture.Tests.csproj" />
     <Project Path="../tests/SeatingPlanner.Modules.Attendees.Tests/SeatingPlanner.Modules.Attendees.Tests.csproj" />
     <Project Path="../tests/SeatingPlanner.Modules.Events.Tests/SeatingPlanner.Modules.Events.Tests.csproj" />
+    <Project Path="../tests/SeatingPlanner.Server.Tests/SeatingPlanner.Server.Tests.csproj" />
+    <Project Path="../tests/SeatingPlanner.Shared.Tests/SeatingPlanner.Shared.Tests.csproj" />
     <Project Path="../tests/SeatingPlanner.Testing/SeatingPlanner.Testing.csproj" />
   </Folder>
   <Project Path="frontend/frontend.esproj">

@@ -371,8 +371,12 @@
       "seatingplanner.modules.events": {
         "type": "Project",
         "dependencies": {
+          "SeatingPlanner.Modules.Events.Contracts": "[1.0.0, )",
           "SeatingPlanner.Shared": "[1.0.0, )"
         }
+      },
+      "seatingplanner.modules.events.contracts": {
+        "type": "Project"
       },
       "seatingplanner.shared": {
         "type": "Project",

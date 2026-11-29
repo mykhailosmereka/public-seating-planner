@@ -692,14 +692,22 @@
       "seatingplanner.modules.attendees": {
         "type": "Project",
         "dependencies": {
+          "SeatingPlanner.Modules.Attendees.Contracts": "[1.0.0, )",
           "SeatingPlanner.Shared": "[1.0.0, )"
         }
+      },
+      "seatingplanner.modules.attendees.contracts": {
+        "type": "Project"
       },
       "seatingplanner.modules.events": {
         "type": "Project",
         "dependencies": {
+          "SeatingPlanner.Modules.Events.Contracts": "[1.0.0, )",
           "SeatingPlanner.Shared": "[1.0.0, )"
         }
+      },
+      "seatingplanner.modules.events.contracts": {
+        "type": "Project"
       },
       "seatingplanner.servicedefaults": {
         "type": "Project",
