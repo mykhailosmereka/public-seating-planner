@@ -1,6 +1,9 @@
-namespace SeatingPlanner.Modules.Events.Domain;
+namespace SeatingPlanner.Modules.Attendees.Domain;
 
-/// <summary>A person attending one <see cref="Event"/>. The same person at two events is two attendees.</summary>
+/// <summary>
+/// A person attending one event. The same person at two events is two attendees.
+/// The event belongs to the Events context: <see cref="EventId"/> is only an id, with no foreign key.
+/// </summary>
 internal sealed class Attendee
 {
     public const int FullNameMaxLength = 200;

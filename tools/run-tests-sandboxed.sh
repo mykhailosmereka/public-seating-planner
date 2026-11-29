@@ -7,7 +7,7 @@
 # Outside the sandbox (no HTTPS_PROXY) it connects directly.
 #
 # Usage: SEATINGPLANNER_TEST_POSTGRES='Host=127.0.0.1;Port=54329;...' tools/run-tests-sandboxed.sh [test-project-dir...]
-# Build first (`dotnet build`); defaults to every project under tests/.
+# Build first (`dotnet build`); defaults to every test project (one referencing xunit.v3) under tests/.
 set -euo pipefail
 
 : "${SEATINGPLANNER_TEST_POSTGRES:?Set SEATINGPLANNER_TEST_POSTGRES to the test server connection string}"
@@ -17,7 +17,12 @@ configuration="${CONFIGURATION:-Debug}"
 framework="${TARGET_FRAMEWORK:-net10.0}"
 
 if [[ $# -eq 0 ]]; then
-  set -- "$repo_root"/tests/*/
+  # Only test projects (xUnit v3 executables); shared helper libraries under tests/ are skipped.
+  for dir in "$repo_root"/tests/*/; do
+    csproj="$dir$(basename "$dir").csproj"
+    [[ -f "$csproj" ]] && grep -q 'Include="xunit\.v3"' "$csproj" && set -- "$@" "$dir"
+  done
+  [[ $# -gt 0 ]] || { echo "No test projects found under $repo_root/tests" >&2; exit 1; }
 fi
 
 conn="$SEATINGPLANNER_TEST_POSTGRES"

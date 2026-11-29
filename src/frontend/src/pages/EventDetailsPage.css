@@ -1,0 +1,28 @@
+.event-details {
+  width: 100%;
+  max-width: 720px;
+}
+
+.event-details-back-link {
+  align-self: flex-start;
+  color: var(--text-tertiary);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.event-details-back-link:hover {
+  text-decoration: underline;
+}
+
+.event-details-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.event-details-empty {
+  margin: 0;
+  color: var(--text-tertiary);
+}

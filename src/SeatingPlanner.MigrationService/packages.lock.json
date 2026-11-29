@@ -689,6 +689,12 @@
         "resolved": "8.0.0",
         "contentHash": "7mu9v0QDv66ar3DpGSZHg9NuNcxDaaAcnMULuZlaTpP9+hwXhrxNGsF5GmLkSHxFdb5bBc1TzeujsRgTrPWi+Q=="
       },
+      "seatingplanner.modules.attendees": {
+        "type": "Project",
+        "dependencies": {
+          "SeatingPlanner.Shared": "[1.0.0, )"
+        }
+      },
       "seatingplanner.modules.events": {
         "type": "Project",
         "dependencies": {

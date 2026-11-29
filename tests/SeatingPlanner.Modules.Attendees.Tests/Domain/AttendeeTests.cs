@@ -1,6 +1,6 @@
-using SeatingPlanner.Modules.Events.Domain;
+using SeatingPlanner.Modules.Attendees.Domain;
 
-namespace SeatingPlanner.Modules.Events.Tests.Domain;
+namespace SeatingPlanner.Modules.Attendees.Tests.Domain;
 
 public sealed class AttendeeTests
 {

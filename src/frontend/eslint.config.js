@@ -26,4 +26,22 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // A feature never imports another feature (or a page); pages in src/pages compose them.
+    files: ['src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../*'],
+              message:
+                'Features must not import other features. Compose them in a page under src/pages.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

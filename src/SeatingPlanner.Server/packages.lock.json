@@ -257,6 +257,12 @@
           "Polly.Core": "8.4.2"
         }
       },
+      "seatingplanner.modules.attendees": {
+        "type": "Project",
+        "dependencies": {
+          "SeatingPlanner.Shared": "[1.0.0, )"
+        }
+      },
       "seatingplanner.modules.events": {
         "type": "Project",
         "dependencies": {

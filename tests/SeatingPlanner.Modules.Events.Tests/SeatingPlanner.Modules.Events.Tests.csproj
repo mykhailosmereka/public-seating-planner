@@ -10,7 +10,6 @@
 
   <ItemGroup>
     <PackageReference Include="Shouldly" Version="4.3.0" />
-    <PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
 
@@ -20,9 +19,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\SeatingPlanner.Modules.Events\SeatingPlanner.Modules.Events.csproj" />
+    <ProjectReference Include="..\SeatingPlanner.Testing\SeatingPlanner.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="SeatingPlanner.Testing" />
     <Using Include="Shouldly" />
     <Using Include="Xunit" />
   </ItemGroup>

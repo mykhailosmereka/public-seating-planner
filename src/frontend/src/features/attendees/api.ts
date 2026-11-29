@@ -1,5 +1,3 @@
-import { NotFoundError } from '../events/api';
-
 export type AttendeeSortBy = 'createdOn' | 'fullName';
 export type SortDirection = 'asc' | 'desc';
 
@@ -38,19 +36,17 @@ export async function fetchAttendees(
   query: AttendeesQuery,
   signal?: AbortSignal,
 ): Promise<AttendeesPage> {
-  const params = new URLSearchParams({ pageSize: String(ATTENDEES_PAGE_SIZE) });
+  const params = new URLSearchParams({ eventId, pageSize: String(ATTENDEES_PAGE_SIZE) });
   if (query.page != null) params.set('page', query.page);
   if (query.sortBy != null) params.set('sortBy', query.sortBy);
   if (query.sortDirection != null) params.set('sortDirection', query.sortDirection);
 
-  const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/attendees?${params}`, {
+  // Attendees is its own context: it doesn't know whether the event exists, so an unknown event
+  // is just an empty page. "Event not found" comes from the Events API (fetchEvent).
+  const response = await fetch(`/api/attendees?${params}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
-
-  if (response.status === 404) {
-    throw new NotFoundError('Event not found');
-  }
 
   if (!response.ok) {
     throw new Error(`Failed to load attendees (HTTP ${response.status})`);

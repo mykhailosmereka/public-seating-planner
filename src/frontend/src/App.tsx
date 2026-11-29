@@ -1,6 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
-import { AttendeesPage } from './features/attendees/AttendeesPage';
 import { EventsList } from './features/events/EventsList';
+import { EventDetailsPage } from './pages/EventDetailsPage';
 import './App.css';
 
 function App() {
@@ -15,7 +15,7 @@ function App() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<EventsList />} />
-            <Route path="/events/:eventId/attendees" element={<AttendeesPage />} />
+            <Route path="/events/:eventId" element={<EventDetailsPage />} />
             <Route
               path="*"
               element={
