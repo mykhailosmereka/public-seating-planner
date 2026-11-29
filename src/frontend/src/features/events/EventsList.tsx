@@ -88,7 +88,7 @@ export function EventsList() {
         <ul className="events-list">
           {events.map((event) => (
             <li key={event.id} className="event-item">
-              <Link className="event-link" to={`/events/${event.id}/attendees`}>
+              <Link className="event-link" to={`/events/${event.id}`}>
                 <span className="event-name">{event.name}</span>
               </Link>
             </li>

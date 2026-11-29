@@ -2,30 +2,23 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { AttendeesPage } from './AttendeesPage';
+import { AttendeesList } from './AttendeesList';
 
 const EVENT_ID = '01a1ca7a-ae00-7b0f-9c06-2cc1ea1f1255';
 const PAGE_SIZE = 25;
 
 interface FakeServerOptions {
   totalCount?: number;
-  eventStatus?: number;
   attendeesStatus?: number;
 }
 
 /**
- * A fake backend: answers GET /api/events/{id} and GET /api/attendees?eventId={id},
- * clamping query values the same way the real endpoint does.
+ * A fake backend: answers GET /api/attendees?eventId={id}, clamping query values the same way
+ * the real endpoint does.
  */
-function stubServer({ totalCount = 60, eventStatus = 200, attendeesStatus = 200 }: FakeServerOptions = {}) {
+function stubServer({ totalCount = 60, attendeesStatus = 200 }: FakeServerOptions = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost');
-
-    if (url.pathname === `/api/events/${EVENT_ID}`) {
-      return eventStatus === 200
-        ? Response.json({ id: EVENT_ID, name: 'Annual Company Dinner' })
-        : new Response(null, { status: eventStatus });
-    }
 
     if (url.pathname === '/api/attendees' && url.searchParams.get('eventId') === EVENT_ID) {
       if (attendeesStatus !== 200) return new Response(null, { status: attendeesStatus });
@@ -63,12 +56,11 @@ function LocationDisplay() {
   return <div data-testid="location">{location.pathname + location.search}</div>;
 }
 
-function renderPage(path = `/events/${EVENT_ID}/attendees`) {
+function renderList(path = `/events/${EVENT_ID}`) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/events/:eventId/attendees" element={<AttendeesPage />} />
-        <Route path="/" element={<p>Events home</p>} />
+        <Route path="/events/:eventId" element={<AttendeesList eventId={EVENT_ID} />} />
       </Routes>
       <LocationDisplay />
     </MemoryRouter>,
@@ -77,21 +69,21 @@ function renderPage(path = `/events/${EVENT_ID}/attendees`) {
 
 const location = () => screen.getByTestId('location').textContent ?? '';
 
-describe('AttendeesPage', () => {
+describe('AttendeesList', () => {
   it('shows a loading skeleton while attendees load', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
 
-    renderPage();
+    renderList();
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading attendees…');
   });
 
-  it('renders the event name, the first page of attendees and the page summary', async () => {
+  it('renders the first page of attendees and the page summary', async () => {
     stubServer({ totalCount: 60 });
 
-    renderPage();
+    renderList();
 
-    expect(await screen.findByRole('heading', { name: 'Annual Company Dinner' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Attendees' })).toBeInTheDocument();
     expect(await screen.findByText('Page 1 of 3 · 60 attendees')).toBeInTheDocument();
     const rows = within(screen.getByRole('table')).getAllByRole('row');
     expect(rows).toHaveLength(1 + PAGE_SIZE);
@@ -101,27 +93,17 @@ describe('AttendeesPage', () => {
   it('shows an empty state when the event has no attendees', async () => {
     stubServer({ totalCount: 0 });
 
-    renderPage();
+    renderList();
 
     expect(await screen.findByText('No attendees yet.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  });
-
-  it('shows "Event not found" with a link back when the event does not exist', async () => {
-    // The attendees API has no notion of a missing event and answers with an empty page.
-    stubServer({ eventStatus: 404, totalCount: 0 });
-
-    renderPage();
-
-    expect(await screen.findByRole('heading', { name: 'Event not found' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← All events' })).toHaveAttribute('href', '/');
   });
 
   it('shows an error alert with a retry button when the server fails', async () => {
     const fetchMock = stubServer({ attendeesStatus: 500 });
     const user = userEvent.setup();
 
-    renderPage();
+    renderList();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load attendees (HTTP 500)');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
@@ -131,12 +113,12 @@ describe('AttendeesPage', () => {
   it('sorts by full name ascending, then descending, resetting to the first page', async () => {
     const fetchMock = stubServer();
     const user = userEvent.setup();
-    renderPage(`/events/${EVENT_ID}/attendees?page=2`);
+    renderList(`/events/${EVENT_ID}?page=2`);
     await screen.findByText('Page 2 of 3 · 60 attendees');
 
     await user.click(screen.getByRole('button', { name: /Full name/ }));
 
-    expect(location()).toBe(`/events/${EVENT_ID}/attendees?sortBy=fullName&sortDirection=asc`);
+    expect(location()).toBe(`/events/${EVENT_ID}?sortBy=fullName&sortDirection=asc`);
     await waitFor(() =>
       expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute('aria-sort', 'ascending'),
     );
@@ -148,7 +130,7 @@ describe('AttendeesPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Full name/ }));
 
-    expect(location()).toBe(`/events/${EVENT_ID}/attendees?sortBy=fullName&sortDirection=desc`);
+    expect(location()).toBe(`/events/${EVENT_ID}?sortBy=fullName&sortDirection=desc`);
     await waitFor(() =>
       expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute('aria-sort', 'descending'),
     );
@@ -157,13 +139,13 @@ describe('AttendeesPage', () => {
   it('pages with Next and Previous and disables them at the bounds', async () => {
     stubServer({ totalCount: 60 });
     const user = userEvent.setup();
-    renderPage();
+    renderList();
     await screen.findByText('Page 1 of 3 · 60 attendees');
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByText('Page 2 of 3 · 60 attendees');
-    expect(location()).toBe(`/events/${EVENT_ID}/attendees?page=2`);
+    expect(location()).toBe(`/events/${EVENT_ID}?page=2`);
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -178,7 +160,7 @@ describe('AttendeesPage', () => {
   it('sends URL values unchanged and shows the effective values the server returns', async () => {
     const fetchMock = stubServer({ totalCount: 60 });
 
-    renderPage(`/events/${EVENT_ID}/attendees?page=abc&sortBy=bogus&sortDirection=sideways`);
+    renderList(`/events/${EVENT_ID}?page=abc&sortBy=bogus&sortDirection=sideways`);
 
     await screen.findByText('Page 1 of 3 · 60 attendees');
     const request = attendeeRequests(fetchMock)[0];
@@ -192,25 +174,23 @@ describe('AttendeesPage', () => {
   it('offers a link to the first page when the page is past the end', async () => {
     stubServer({ totalCount: 60 });
     const user = userEvent.setup();
-    renderPage(`/events/${EVENT_ID}/attendees?page=9`);
+    renderList(`/events/${EVENT_ID}?page=9`);
     await screen.findByText('No attendees on this page.', { exact: false });
 
     await user.click(screen.getByRole('button', { name: 'Go to the first page' }));
 
-    expect(location()).toBe(`/events/${EVENT_ID}/attendees`);
+    expect(location()).toBe(`/events/${EVENT_ID}`);
     await screen.findByText('Page 1 of 3 · 60 attendees');
   });
 
   it('aborts in-flight requests when unmounted', () => {
     const fetchMock = vi.fn<typeof fetch>(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetchMock);
-    const { unmount } = renderPage();
+    const { unmount } = renderList();
 
     unmount();
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    for (const [, init] of fetchMock.mock.calls) {
-      expect(init?.signal?.aborted).toBe(true);
-    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 });

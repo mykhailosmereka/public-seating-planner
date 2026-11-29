@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
-import { fetchEvent, NotFoundError, type EventDetails } from '../events/api';
+import { useSearchParams } from 'react-router';
 import {
   fetchAttendees,
   type AttendeeSortBy,
-  type AttendeesPage as AttendeesPageData,
+  type AttendeesPage,
   type SortDirection,
 } from './api';
-import './AttendeesPage.css';
+import './AttendeesList.css';
 
 /** Result of the latest request; `key` identifies which request it belongs to. */
 interface Loaded<T> {
@@ -23,31 +22,25 @@ const columns: { sortBy: AttendeeSortBy; label: string }[] = [
   { sortBy: 'createdOn', label: 'Added on' },
 ];
 
-export function AttendeesPage() {
-  const { eventId = '' } = useParams();
+export interface AttendeesListProps {
+  eventId: string;
+}
+
+/**
+ * The paged, sortable attendee list of one event. It knows nothing about the event itself:
+ * the page that hosts it decides whether the event exists.
+ */
+export function AttendeesList({ eventId }: AttendeesListProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawPage = searchParams.get('page');
   const rawSortBy = searchParams.get('sortBy');
   const rawSortDirection = searchParams.get('sortDirection');
 
-  // Bumping this re-runs both fetches (used by "Try again").
+  // Bumping this re-runs the fetch (used by "Try again").
   const [reloadToken, setReloadToken] = useState(0);
 
-  const eventKey = `${eventId}|${reloadToken}`;
-  const [eventState, setEventState] = useState<Loaded<EventDetails>>({ key: '' });
-
-  const attendeesKey = `${eventId}|${rawPage}|${rawSortBy}|${rawSortDirection}|${reloadToken}`;
-  const [attendeesState, setAttendeesState] = useState<Loaded<AttendeesPageData>>({ key: '' });
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchEvent(eventId, controller.signal)
-      .then((data) => setEventState({ key: eventKey, data }))
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setEventState({ key: eventKey, error });
-      });
-    return () => controller.abort();
-  }, [eventId, eventKey]);
+  const requestKey = `${eventId}|${rawPage}|${rawSortBy}|${rawSortDirection}|${reloadToken}`;
+  const [state, setState] = useState<Loaded<AttendeesPage>>({ key: '' });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,20 +49,17 @@ export function AttendeesPage() {
       { page: rawPage, sortBy: rawSortBy, sortDirection: rawSortDirection },
       controller.signal,
     )
-      .then((data) => setAttendeesState({ key: attendeesKey, data }))
+      .then((data) => setState({ key: requestKey, data }))
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setAttendeesState({ key: attendeesKey, error });
+        if (!controller.signal.aborted) setState({ key: requestKey, error });
       });
     return () => controller.abort();
-  }, [eventId, rawPage, rawSortBy, rawSortDirection, attendeesKey]);
+  }, [eventId, rawPage, rawSortBy, rawSortDirection, requestKey]);
 
-  const attendeesLoading = attendeesState.key !== attendeesKey;
-  const event = eventState.data;
+  const loading = state.key !== requestKey;
   // Keep showing the previous page while the next one loads, so the table does not jump.
-  const page = attendeesState.data;
-  const errors = [eventState.error, attendeesState.error].filter((e) => e !== undefined);
-  const notFound = errors.some((e) => e instanceof NotFoundError);
-  const error = notFound ? undefined : errors[0];
+  const page = state.data;
+  const error = state.error;
 
   const retry = () => setReloadToken((token) => token + 1);
 
@@ -90,30 +80,13 @@ export function AttendeesPage() {
     setSearchParams(next);
   };
 
-  if (notFound) {
-    return (
-      <section className="card attendees-section" aria-labelledby="attendees-heading">
-        <BackLink />
-        <h2 id="attendees-heading" className="section-title">
-          Event not found
-        </h2>
-        <p className="attendees-empty">This event does not exist or has been removed.</p>
-      </section>
-    );
-  }
-
   const totalPages = page ? Math.max(1, Math.ceil(page.totalCount / page.pageSize)) : 1;
 
   return (
-    <section className="card attendees-section" aria-labelledby="attendees-heading">
-      <BackLink />
-
-      <div className="section-header">
-        <h2 id="attendees-heading" className="section-title">
-          {event ? event.name : 'Attendees'}
-        </h2>
-        {page && <span className="attendees-subtitle">Attendees</span>}
-      </div>
+    <section className="attendees-list" aria-labelledby="attendees-heading">
+      <h3 id="attendees-heading" className="attendees-heading">
+        Attendees
+      </h3>
 
       {error !== undefined && (
         <div className="error-message attendees-error" role="alert">
@@ -124,7 +97,7 @@ export function AttendeesPage() {
         </div>
       )}
 
-      {!page && attendeesLoading && error === undefined && (
+      {!page && loading && error === undefined && (
         <div className="loading-skeleton" role="status" aria-live="polite">
           {[0, 1, 2].map((i) => (
             <div key={i} className="skeleton-row" aria-hidden="true" />
@@ -137,7 +110,7 @@ export function AttendeesPage() {
 
       {page && page.totalCount > 0 && (
         <>
-          <table className="attendees-table" aria-busy={attendeesLoading}>
+          <table className="attendees-table" aria-busy={loading}>
             <thead>
               <tr>
                 {columns.map((column) => {
@@ -192,7 +165,7 @@ export function AttendeesPage() {
               type="button"
               className="refresh-button"
               onClick={() => goToPage(page.page - 1)}
-              disabled={page.page <= 1 || attendeesLoading}
+              disabled={page.page <= 1 || loading}
             >
               Previous
             </button>
@@ -204,7 +177,7 @@ export function AttendeesPage() {
               type="button"
               className="refresh-button"
               onClick={() => goToPage(page.page + 1)}
-              disabled={page.page >= totalPages || attendeesLoading}
+              disabled={page.page >= totalPages || loading}
             >
               Next
             </button>
@@ -212,13 +185,5 @@ export function AttendeesPage() {
         </>
       )}
     </section>
-  );
-}
-
-function BackLink() {
-  return (
-    <Link to="/" className="attendees-back-link">
-      ← All events
-    </Link>
   );
 }
