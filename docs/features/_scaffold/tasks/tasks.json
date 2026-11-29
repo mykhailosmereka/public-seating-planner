@@ -1,0 +1,69 @@
+{
+  "slug": "_scaffold",
+  "source": "docs/architecture-map.md (mode: greenfield-bootstrap, 2026-11-29)",
+  "note": "The repo already builds, boots, runs its tests and migrations (Events, Attendees). These tasks add only the missing foundation from docs/adr/0002-0005 and the CI decision. Follow AGENTS.md and .claude/rules/*.md; never rewrite existing AGENTS.md lines. Commit lock files with any package change and run node tools/check-licenses.mjs.",
+  "tasks": [
+    {
+      "id": "S1",
+      "title": "Add Contracts projects for Events and Attendees and an architecture boundary test",
+      "layer": "scaffold",
+      "deps": [],
+      "acs": [],
+      "dod": "src/SeatingPlanner.Modules.Events.Contracts and src/SeatingPlanner.Modules.Attendees.Contracts exist (net10.0, no package or framework references beyond the BCL, listed in src/SeatingPlanner.slnx under /Modules/, each referenced by its own module). tests/SeatingPlanner.Architecture.Tests (xUnit v3 + Shouldly, listed under /Tests/) has a reflection-based test that fails when a module project references another module project instead of its *.Contracts, and when a *.Contracts assembly references EF Core or ASP.NET Core. The test passes on the current code and fails on a deliberate bad reference (checked once, not committed). Solution builds; all tests green.",
+      "files_hint": [
+        "src/SeatingPlanner.Modules.Events.Contracts/",
+        "src/SeatingPlanner.Modules.Attendees.Contracts/",
+        "tests/SeatingPlanner.Architecture.Tests/",
+        "src/SeatingPlanner.slnx"
+      ],
+      "adr": "docs/adr/0002-module-contracts-projects.md"
+    },
+    {
+      "id": "S2",
+      "title": "Add the in-process integration-event transport to Shared and host the dispatcher in the Server",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "SeatingPlanner.Shared has IIntegrationEvent (EventId UUIDv7, OccurredOn UTC), IIntegrationEventHandler<TEvent>, IEventPublisher, a Channel-backed publisher and a BackgroundService dispatcher that resolves handlers in a new DI scope per event, logs and traces a failing handler and keeps going, plus an AddIntegrationEvents() registration. The Server calls it; the MigrationService does not. tests/SeatingPlanner.Shared.Tests covers: an event reaches every subscribed handler; a failing handler does not stop the others or the dispatcher; an event with no handler is dropped without error; cancellation stops the dispatcher. No real integration event is added yet. Solution builds; all tests green.",
+      "files_hint": [
+        "src/SeatingPlanner.Shared/IntegrationEvents/",
+        "src/SeatingPlanner.Server/Program.cs",
+        "tests/SeatingPlanner.Shared.Tests/"
+      ],
+      "adr": "docs/adr/0003-in-process-integration-events.md"
+    },
+    {
+      "id": "S3",
+      "title": "Add ICurrentAccount and a Development-only authentication scheme",
+      "layer": "scaffold",
+      "deps": [],
+      "acs": [],
+      "dod": "SeatingPlanner.Shared has ICurrentAccount (AccountId) with an implementation that reads the authenticated user's account-id claim and fails clearly when there is none. The Server registers authentication + authorization and, only when the environment is Development, a scheme that signs every request in as one fixed AccountId (a constant shared with the dev seed data). Existing endpoints keep working unchanged in Development (no fallback policy yet). Tests: the dev scheme is registered in Development and NOT registered in Production; ICurrentAccount returns the claim value and throws without it. Solution builds; all tests green.",
+      "files_hint": [
+        "src/SeatingPlanner.Shared/Identity/",
+        "src/SeatingPlanner.Server/Program.cs",
+        "src/SeatingPlanner.Server/Authentication/",
+        "tests/SeatingPlanner.Shared.Tests/"
+      ],
+      "adr": "docs/adr/0005-jwt-bearer-auth-current-account.md"
+    },
+    {
+      "id": "S4",
+      "title": "Add the GitHub Actions CI workflow",
+      "layer": "scaffold",
+      "deps": ["S1", "S2", "S3"],
+      "acs": [],
+      "dod": ".github/workflows/ci.yml runs on pull requests to main and release/* and on pushes to main: setup-dotnet from global.json, dotnet restore --locked-mode, dotnet build, dotnet test --solution src/SeatingPlanner.slnx (Docker available on ubuntu-latest for Testcontainers), dotnet format --verify-no-changes; Node from src/frontend/package.json engines, npm ci, npm run lint, npm test, npm run build; node tools/check-licenses.mjs. Third-party actions pinned by commit SHA. The workflow file is valid YAML and every command matches AGENTS.md § Commands; the user runs it on a PR (it cannot run in the sandbox).",
+      "files_hint": [".github/workflows/ci.yml"]
+    },
+    {
+      "id": "S5",
+      "title": "Document the new foundation conventions",
+      "layer": "scaffold",
+      "deps": ["S1", "S2", "S3"],
+      "acs": [],
+      "dod": ".claude/rules/backend-modules.md gains rules for *.Contracts (what goes in, who may reference it), publishing and handling integration events (publish after SaveChanges, idempotent handlers, handlers registered in Add{Name}Module), ICurrentAccount, DB unique index for every uniqueness rule, and xmin concurrency for concurrently edited aggregates. AGENTS.md is only added to: the new projects (*.Contracts, Architecture.Tests, Shared.Tests) in the Layout/Tests sections and a pointer to docs/adr/ and docs/architecture-map.md; no existing line changes. Every rule links the ADR it comes from.",
+      "files_hint": [".claude/rules/backend-modules.md", ".claude/rules/backend-tests.md", "AGENTS.md"]
+    }
+  ]
+}

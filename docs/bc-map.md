@@ -129,6 +129,7 @@ It is separate from Attendees because the two change different state and are not
 
 **Contents**
 - `Event`: name, date, venue, owner account, status (`Active`, `Archived`).
+- Event names are unique per owner (trimmed, case-insensitive); different owners may use the same name.
 - Archived events are read-only everywhere and still count toward the event limit.
 - Deleting an event (active or archived) removes it for good and frees its place in the event limit; the other contexts delete their data for it.
 - Deleting an account deletes all its events, one `EventDeleted` each.
