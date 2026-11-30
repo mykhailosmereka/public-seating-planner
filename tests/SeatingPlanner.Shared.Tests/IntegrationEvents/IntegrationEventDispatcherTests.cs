@@ -122,8 +122,11 @@ public sealed class IntegrationEventDispatcherTests
         await host.StopAsync(ct);
 
         // Assert
+        // .NET 10 starts ExecuteAsync via Task.Run(..., stoppingToken): stopping before it is scheduled
+        // leaves the task Canceled, which the host treats as a clean stop. Only a fault is a failure.
         var execution = host.Dispatcher.ExecuteTask.ShouldNotBeNull();
-        execution.IsCompletedSuccessfully.ShouldBeTrue();
+        execution.IsCompleted.ShouldBeTrue();
+        execution.IsFaulted.ShouldBeFalse();
     }
 
     [Fact]
