@@ -12,6 +12,9 @@
       "Bash(dotnet restore*)",
       "Bash(dotnet format*)",
       "Bash(dotnet nuget*)",
+      "Bash(dotnet tool restore)",
+      "Bash(dotnet cake --target=test)",
+      "Bash(dotnet cake --target=dev)",
       "Bash(npm run lint)",
       "Bash(npm run build)",
       "Bash(npm run test)",
@@ -84,7 +87,7 @@
   "sandbox": {
     "enabled": true,
     "allowUnsandboxedCommands": false,
-    "excludedCommands": ["dotnet format src/SeatingPlanner.slnx --verify-no-changes"],
+    "excludedCommands": ["dotnet format src/SeatingPlanner.slnx --verify-no-changes", "timeout -s INT 180 dotnet cake --target=dev"],
     "network": {
       "allowedDomains": [
         "api.anthropic.com",
@@ -102,7 +105,8 @@
     "filesystem": {
       "allowWrite": [
         "~/.nuget/packages",
-        "~/.local/share/NuGet"
+        "~/.local/share/NuGet",
+        "~/.dotnet/toolResolverCache"
       ],
       "denyRead": [
         "**/.ssh",

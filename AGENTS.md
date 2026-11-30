@@ -8,16 +8,35 @@
 - Modular monolith: each module owns its data and exposes a narrow public contract; no cross-module access to another module's internals or tables.
 - Vertical slices: organise code by feature, not by technical layer.
 
+@ARCHITECTURE.md
+
+### Dependency rule
+- Allowed: a module project → `SeatingPlanner.Shared`, its own `SeatingPlanner.Modules.{Name}.Contracts`, other modules' `*.Contracts`. A `*.Contracts` project → the BCL and `SeatingPlanner.Shared` only. Hosts (`Server`, `MigrationService`) → module projects and `Shared`. `Shared` → packages and frameworks only, never a module.
+- Forbidden: a module → another module project, its types or its tables/schema; a `*.Contracts` → EF Core, ASP.NET Core, packages or a module project; `Shared` → domain code; feature code in a host.
+- Cross-module calls go through query interfaces in the provider's `*.Contracts` (ADR-0002); reactions go through integration events (ADR-0003); the caller's account comes from `ICurrentAccount` (ADR-0005).
+- Frontend: `src/features/{feature}` imports only its own files; `src/pages/` composes features (ADR-0006).
+- Enforced by `tests/SeatingPlanner.Architecture.Tests` (backend) and ESLint `no-restricted-imports` (frontend); both run in `dotnet cake --target=lint`.
+
 ### Layout (`src/`)
 - `SeatingPlanner.AppHost` — Aspire orchestration: postgres → `migrations` → `server` (`WaitForCompletion(migrations)`) → `webfrontend`.
 - `SeatingPlanner.MigrationService` — worker that runs every `IModuleDatabaseInitializer` (migrate, plus seed in Development) then exits; non-zero exit blocks Server startup.
 - `SeatingPlanner.Server` — composition root only: calls `builder.Add{Module}Module()` and `api.Map{Module}Endpoints()` under `/api`. No feature code here.
 - `SeatingPlanner.Modules.{Name}` — one project per module (reference implementation: `Modules.Events`).
+- `SeatingPlanner.Modules.{Name}.Contracts` — the module's public contract: query interfaces, DTOs, integration-event records; no EF/ASP.NET/logic (ADR-0002). Every context folder has a `README.md`; folders for contexts not built yet hold only that README.
 - `SeatingPlanner.Shared` — cross-cutting infrastructure only (`AddModuleDbContext`, `IModuleDatabaseInitializer`); no domain code.
+- `SeatingPlanner.Shared` also holds the integration-event transport (`IntegrationEvents/`: `IEventPublisher`, `IIntegrationEventHandler<T>`, dispatcher, `AddIntegrationEvents()`) and `Identity/ICurrentAccount`.
 - `frontend` (`src/frontend`, Aspire resource `webfrontend`) — Vite + React + TS.
 
 ### Tests
 - Every new or changed feature slice and domain rule ships with unit tests in the same change; a feature is not done until its tests pass.
+- Test projects: `tests/SeatingPlanner.Modules.{Name}.Tests` per module, `SeatingPlanner.Architecture.Tests` (module boundaries), `SeatingPlanner.Shared.Tests`, `SeatingPlanner.Server.Tests`; shared helpers in `SeatingPlanner.Testing`.
+
+### Docs
+- `SPEC.md` — goals, non-goals, key decisions and acceptance criteria of the first version.
+- `ARCHITECTURE.md` — short architecture summary (imported above); `docs/architecture-map.md` — the full map (foundation, module inventory, conventions, tech debt).
+- `docs/bc-map.md` — bounded contexts, vocabulary, integration events; `docs/adr/` — architecture decisions (`0001`–`0006`).
+- `docs/features/{slug}/` — per-feature artifacts; the foundation plan is `docs/features/_scaffold/tasks/tasks.json`.
+- `docs/running-tests.md` (Docker / sandboxed PostgreSQL), `docs/claude-code-lsp.md`, `docs/next-steps.md`; conventions in `.claude/rules/*.md`.
 
 ## Dependencies
 - Only permissive open-source licenses (MIT, Apache-2.0, BSD, ISC, PostgreSQL, 0BSD, BlueOak, CC0; MPL-2.0 is acceptable when unmodified). No commercial, dual-licensed/source-available, or copyleft (GPL/AGPL/LGPL/SSPL/BUSL) packages, including transitive ones.
@@ -27,6 +46,8 @@
 
 ## Commands
 - Run everything: `dotnet run --project src/SeatingPlanner.AppHost`.
+- Cake (`build.cake`, local tool in `.config/dotnet-tools.json`; run `dotnet tool restore` once): `dotnet cake --target=dev` (AppHost), `dotnet cake --target=test` (build + backend and frontend tests; the default), `dotnet cake --target=lint` (architecture tests, `npm run lint`, `dotnet format --verify-no-changes`, license check). CI: `.github/workflows/ci.yml`. Environment variables: `.env.example`.
+- Cake options: `--msbuild-args="..."` (extra MSBuild switches for restore/build/run) and `--sandboxed` (Claude Code sandbox only: tests via `tools/run-tests-sandboxed.sh`, `dotnet format` skipped).
 - Run backend tests: `dotnet test --solution src/SeatingPlanner.slnx` (or `--project tests/<TestProject>`). Needs Docker for database-backed tests, unless `SEATINGPLANNER_TEST_POSTGRES` points at a test server (setup: `docs/running-tests.md`).
 - Frontend (`src/frontend`): `npm test` (Vitest + React Testing Library, jsdom), `npm run build` (runs `tsc -b`, so it is also the typecheck) and `npm run lint`. There is no `typecheck` script.
 

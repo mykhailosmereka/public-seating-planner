@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Module boundary rules from ADR-0002, checked by reflection over the built assemblies and their project files.
+       Reference every module and every *.Contracts project here, so the tests see all of them. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Shouldly" Version="4.3.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SeatingPlanner.Modules.Attendees\SeatingPlanner.Modules.Attendees.csproj" />
+    <ProjectReference Include="..\..\src\SeatingPlanner.Modules.Attendees.Contracts\SeatingPlanner.Modules.Attendees.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\SeatingPlanner.Modules.Events\SeatingPlanner.Modules.Events.csproj" />
+    <ProjectReference Include="..\..\src\SeatingPlanner.Modules.Events.Contracts\SeatingPlanner.Modules.Events.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Shouldly" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

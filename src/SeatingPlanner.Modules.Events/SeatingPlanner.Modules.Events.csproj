@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SeatingPlanner.Modules.Events.Contracts\SeatingPlanner.Modules.Events.Contracts.csproj" />
     <ProjectReference Include="..\SeatingPlanner.Shared\SeatingPlanner.Shared.csproj" />
   </ItemGroup>
 

@@ -1,10 +1,16 @@
 using SeatingPlanner.Modules.Attendees;
 using SeatingPlanner.Modules.Events;
+using SeatingPlanner.Server.Authentication;
+using SeatingPlanner.Shared.IntegrationEvents;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
+
+// Cross-cutting: caller identity (ADR-0005) and the in-process integration-event dispatcher (ADR-0003).
+builder.AddApiAuthentication();
+builder.Services.AddIntegrationEvents();
 
 // Modules
 builder.AddEventsModule();
@@ -20,6 +26,9 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {

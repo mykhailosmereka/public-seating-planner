@@ -60,7 +60,8 @@ public static class Extensions
             })
             .WithTracing(tracing =>
             {
-                tracing.AddSource(builder.Environment.ApplicationName)
+                // "SeatingPlanner.*" covers the sources in SeatingPlanner.Shared, e.g. the integration-event dispatcher.
+                tracing.AddSource(builder.Environment.ApplicationName, "SeatingPlanner.*")
                     .AddAspNetCoreInstrumentation(tracing =>
                         // Exclude health check requests from tracing
                         tracing.Filter = context =>

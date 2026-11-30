@@ -110,6 +110,9 @@
           "OpenTelemetry": "1.17.0"
         }
       },
+      "seatingplanner.modules.events.contracts": {
+        "type": "Project"
+      },
       "seatingplanner.shared": {
         "type": "Project",
         "dependencies": {
