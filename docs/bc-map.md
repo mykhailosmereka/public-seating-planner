@@ -111,6 +111,7 @@ It is separate from Subscriptions because it changes different state: `AccountRe
 - AI credits: one monthly pool per account, shared by all AI features. Each feature has a cost in credits, set here (interpreting seating wishes: 1 credit). Credits reset each calendar month.
 - Credit reservation: a context reserves credits before an AI call, then consumes them when the call succeeds or releases them when it fails, so failed calls cost nothing. A reservation is refused when the pool is empty.
 - Contract: the account's tier and limits (query); reserve, consume and release AI credits (commands).
+- How the other contexts enforce limits, and why none is enforced before this context exists: [ADR-0008](adr/0008-enforce-limits-in-owning-context.md).
 
 **Events**
 - Published: `AiCreditsExhausted` (no consumer yet)
@@ -129,15 +130,17 @@ It is separate from Attendees because the two change different state and are not
 
 **Contents**
 - `Event`: name, date, venue, owner account, status (`Active`, `Archived`).
-- Event names are unique per owner (trimmed, case-insensitive); different owners may use the same name.
-- Archived events are read-only everywhere and still count toward the event limit.
+- The date is one calendar day, with no time and no time zone. Past dates are allowed.
+- Only the owner can see or change an event. For any other account it does not exist.
+- Event names are unique per owner (trimmed, case-insensitive), across all of the owner's events, archived ones included; different owners may use the same name.
+- Archived events are read-only everywhere and still count toward the event limit. Archiving cannot be undone; an archived event can still be duplicated or deleted.
 - Deleting an event (active or archived) removes it for good and frees its place in the event limit; the other contexts delete their data for it.
 - Deleting an account deletes all its events, one `EventDeleted` each.
-- Duplication creates a new event with copy options, chosen by the user:
+- Duplication creates a new, active event that the user names (same name rules as a new event), with copy options, chosen by the user:
   - attendees;
   - groups and rules (only together with attendees, since they refer to them);
   - seating plans, with their tables but without seat assignments.
-- Contract: event owner and status.
+- Contract: whether an account may read or change an event (allowed, not found, read-only), so other contexts never apply the owner and archive rules themselves ([ADR-0007](adr/0007-event-access-verdict.md)).
 
 **Events**
 - Published: `EventDuplicated` (source event, new event, copy options), `EventDeleted`, `EventLimitReached` (no consumer yet)
@@ -152,7 +155,8 @@ Removing an attendee always removes their group memberships and rules: same stat
 `AttendeeRemoved` also unseats the attendee in Seating Plans, but that changes different state (seat assignments, which also change on their own), so it crosses the boundary as an integration event.
 
 **Contents**
-- `Attendee`: full name, notes (dietary and accessibility needs; information only, nothing reacts to them).
+- `Attendee`: full name, notes (dietary and accessibility needs; information only, nothing reacts to them). Two attendees may have the same full name; an attendee is identified by id.
+- Names and notes are personal data, and notes may be health data. They never appear in logs, error messages or integration events (which carry ids only), and removing an attendee or an event deletes them for good.
 - `Group`: name, kind, members. An attendee can be in several groups (a couple inside a family).
   - `Couple`: exactly two members; **strict**: must sit in neighbouring seats.
   - `Family`, `Friends`, `Colleagues`: **preference**: same table, or nearby tables when the group doesn't fit, as close together as possible.
@@ -160,9 +164,11 @@ Removing an attendee always removes their group memberships and rules: same stat
   - `NextTo`: neighbouring seats;
   - `SameTable`;
   - `Apart`: different tables.
-- Strict constraints that contradict each other (for example a couple plus an `Apart` rule) are reported, not rejected.
-- CSV import: all rows or none, counted against the attendee limit; each row raises `AttendeeAdded`.
-- Removing an attendee removes them from their groups (a couple left with one member is disbanded) and removes their rules.
+- A rule always links exactly two different attendees; two attendees have at most one rule of each kind ("A `Apart` B" is the same rule as "B `Apart` A"). For more people, use a group (a preference) or several rules.
+- Group members and both attendees of a rule belong to the same event as the group or rule.
+- Strict constraints that contradict each other (for example a couple plus an `Apart` rule) are reported, not rejected. They are worked out from the current groups and rules whenever they are read, never stored.
+- CSV import: all rows or none, counted against the attendee limit; each row raises `AttendeeAdded`. A row error gives the row number, never the row's content.
+- Removing an attendee removes them from their groups (a couple left with one member is disbanded) and removes their rules, all at once. Each of those changes is published too (`AttendeeRemovedFromGroup`, `RuleRemoved`, `GroupDisbanded`), besides `AttendeeRemoved`.
 - Contract: attendees, groups, rules and strict constraints of an event.
 
 **Events**

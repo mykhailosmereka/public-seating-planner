@@ -49,4 +49,5 @@ Server, MigrationService ──► Modules.{Name} ──► Modules.{Name}.Contr
 - Every uniqueness rule has a DB unique index; concurrently edited aggregates use `xmin` → 409.
 - Errors are ProblemDetails; API changes are additive.
 
-Conventions per area: `.claude/rules/backend-modules.md`, `backend-tests.md`, `frontend.md`.
+Conventions per area: `.claude/rules/backend-modules.md`, `backend-tests.md`, `frontend.md`;
+per context: `events.md`, `attendees.md`.

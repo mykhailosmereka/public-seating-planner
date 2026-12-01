@@ -34,7 +34,7 @@
 ### Docs
 - `SPEC.md` — goals, non-goals, key decisions and acceptance criteria of the first version.
 - `ARCHITECTURE.md` — short architecture summary (imported above); `docs/architecture-map.md` — the full map (foundation, module inventory, conventions, tech debt).
-- `docs/bc-map.md` — bounded contexts, vocabulary, integration events; `docs/adr/` — architecture decisions (`0001`–`0006`).
+- `docs/bc-map.md` — bounded contexts, vocabulary, integration events; `docs/adr/` — architecture decisions (`0001`–`0008`).
 - `docs/features/{slug}/` — per-feature artifacts; the foundation plan is `docs/features/_scaffold/tasks/tasks.json`.
 - `docs/running-tests.md` (Docker / sandboxed PostgreSQL), `docs/claude-code-lsp.md`, `docs/next-steps.md`; conventions in `.claude/rules/*.md`.
 
