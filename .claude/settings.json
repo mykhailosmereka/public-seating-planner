@@ -76,6 +76,18 @@
           }
         ]
       }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/notify-telegram.sh",
+            "async": true
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
