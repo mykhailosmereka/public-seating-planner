@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import {
-  fetchAttendees,
-  type AttendeeSortBy,
-  type AttendeesPage,
-  type SortDirection,
-} from './api';
+import { fetchAttendees, type AttendeeSortBy, type AttendeesPage, type SortDirection } from './api';
 import './AttendeesList.css';
 
 /** Result of the latest request; `key` identifies which request it belongs to. */

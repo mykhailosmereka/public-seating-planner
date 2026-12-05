@@ -15,7 +15,10 @@ function EventDetailsRouteProbe() {
 }
 
 function renderList() {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json(events)));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(events)),
+  );
   render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>

@@ -69,9 +69,9 @@ export async function createEvent(name: string, signal?: AbortSignal): Promise<E
   });
 
   if (response.status === 400) {
-    const problem = (await response.json().catch(() => null)) as
-      | { errors?: Record<string, string[]> }
-      | null;
+    const problem = (await response.json().catch(() => null)) as {
+      errors?: Record<string, string[]>;
+    } | null;
     throw new ValidationError(problem?.errors ?? {});
   }
 

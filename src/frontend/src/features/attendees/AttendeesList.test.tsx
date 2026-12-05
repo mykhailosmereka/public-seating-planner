@@ -71,7 +71,10 @@ const location = () => screen.getByTestId('location').textContent ?? '';
 
 describe('AttendeesList', () => {
   it('shows a loading skeleton while attendees load', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
 
     renderList();
 
@@ -105,7 +108,9 @@ describe('AttendeesList', () => {
 
     renderList();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load attendees (HTTP 500)');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to load attendees (HTTP 500)',
+    );
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(attendeeRequests(fetchMock)).toHaveLength(2));
   });
@@ -120,7 +125,10 @@ describe('AttendeesList', () => {
 
     expect(location()).toBe(`/events/${EVENT_ID}?sortBy=fullName&sortDirection=asc`);
     await waitFor(() =>
-      expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute('aria-sort', 'ascending'),
+      expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute(
+        'aria-sort',
+        'ascending',
+      ),
     );
     const requests = attendeeRequests(fetchMock);
     const lastRequest = requests[requests.length - 1];
@@ -132,7 +140,10 @@ describe('AttendeesList', () => {
 
     expect(location()).toBe(`/events/${EVENT_ID}?sortBy=fullName&sortDirection=desc`);
     await waitFor(() =>
-      expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute('aria-sort', 'descending'),
+      expect(screen.getByRole('columnheader', { name: /Full name/ })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      ),
     );
   });
 
@@ -168,7 +179,10 @@ describe('AttendeesList', () => {
     expect(request.searchParams.get('sortBy')).toBe('bogus');
     expect(request.searchParams.get('sortDirection')).toBe('sideways');
     expect(request.searchParams.get('pageSize')).toBe(String(PAGE_SIZE));
-    expect(screen.getByRole('columnheader', { name: /Added on/ })).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: /Added on/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
   });
 
   it('offers a link to the first page when the page is past the end', async () => {

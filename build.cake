@@ -88,6 +88,7 @@ Task("lint")
     RunBackendTests(architectureTests);
     // Frontend: features never import each other (ADR-0006, no-restricted-imports in eslint.config.js).
     Run(npm, "run lint", frontend);
+    Run(npm, "run format:check", frontend);
     if (sandboxed)
     {
         Warning("Skipped dotnet format: it cannot run in the Claude Code sandbox. Run it outside: dotnet format {0} --verify-no-changes", solution);

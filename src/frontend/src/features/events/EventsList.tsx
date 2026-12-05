@@ -40,12 +40,7 @@ export function EventsList() {
           Events
           {!loading && !error && <span className="events-count">{events.length}</span>}
         </h2>
-        <button
-          className="refresh-button"
-          onClick={refresh}
-          disabled={loading}
-          type="button"
-        >
+        <button className="refresh-button" onClick={refresh} disabled={loading} type="button">
           <svg
             className={`refresh-icon ${loading ? 'spinning' : ''}`}
             width="18"
@@ -80,9 +75,7 @@ export function EventsList() {
         </div>
       )}
 
-      {!loading && !error && events.length === 0 && (
-        <p className="events-empty">No events yet.</p>
-      )}
+      {!loading && !error && events.length === 0 && <p className="events-empty">No events yet.</p>}
 
       {events.length > 0 && (
         <ul className="events-list">

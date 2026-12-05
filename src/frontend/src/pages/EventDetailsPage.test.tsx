@@ -58,7 +58,10 @@ function renderPage() {
 
 describe('EventDetailsPage', () => {
   it('shows a placeholder title and loading attendees while the requests are in flight', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
 
     renderPage();
 

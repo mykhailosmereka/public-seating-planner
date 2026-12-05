@@ -46,10 +46,10 @@
 
 ## Commands
 - Run everything: `dotnet run --project src/SeatingPlanner.AppHost`.
-- Cake (`build.cake`, local tool in `.config/dotnet-tools.json`; run `dotnet tool restore` once): `dotnet cake --target=dev` (AppHost), `dotnet cake --target=test` (build + backend and frontend tests; the default), `dotnet cake --target=lint` (architecture tests, `npm run lint`, `dotnet format --verify-no-changes`, license check). CI: `.github/workflows/ci.yml`. Environment variables: `.env.example`.
+- Cake (`build.cake`, local tool in `.config/dotnet-tools.json`; run `dotnet tool restore` once): `dotnet cake --target=dev` (AppHost), `dotnet cake --target=test` (build + backend and frontend tests; the default), `dotnet cake --target=lint` (architecture tests, `npm run lint`, `npm run format:check`, `dotnet format --verify-no-changes`, license check). CI: `.github/workflows/ci.yml`. Environment variables: `.env.example`.
 - Cake options: `--msbuild-args="..."` (extra MSBuild switches for restore/build/run) and `--sandboxed` (Claude Code sandbox only: tests via `tools/run-tests-sandboxed.sh`, `dotnet format` skipped).
 - Run backend tests: `dotnet test --solution src/SeatingPlanner.slnx` (or `--project tests/<TestProject>`). Needs Docker for database-backed tests, unless `SEATINGPLANNER_TEST_POSTGRES` points at a test server (setup: `docs/running-tests.md`).
-- Frontend (`src/frontend`): `npm test` (Vitest + React Testing Library, jsdom), `npm run build` (runs `tsc -b`, so it is also the typecheck) and `npm run lint`. There is no `typecheck` script.
+- Frontend (`src/frontend`): `npm test` (Vitest + React Testing Library, jsdom), `npm run build` (runs `tsc -b`, so it is also the typecheck), `npm run lint`, and Prettier: `npm run format` (write) / `npm run format:check` (`.prettierrc.json`: width 100, single quotes, line endings kept as checked out). There is no `typecheck` script.
 
 ## Git
 - Never commit or push without explicit approval.
