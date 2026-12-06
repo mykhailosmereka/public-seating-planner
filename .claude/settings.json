@@ -110,7 +110,6 @@
   "sandbox": {
     "enabled": true,
     "allowUnsandboxedCommands": false,
-    "excludedCommands": ["dotnet format src/SeatingPlanner.slnx --verify-no-changes", "timeout -s INT 180 dotnet cake --target=dev"],
     "network": {
       "allowedDomains": [
         "api.anthropic.com",
@@ -141,6 +140,10 @@
         "**/appsettings.Production.json",
         "~/.microsoft/usersecrets"
       ]
-    }
+    },
+    "excludedCommands": [
+      "dotnet format src/SeatingPlanner.slnx --verify-no-changes",
+      "timeout -s INT 180 dotnet cake --target=dev"
+    ]
   }
 }

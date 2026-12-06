@@ -36,6 +36,8 @@ project.fragment.lock.json
 # NuGet
 **/[Pp]ackages/*
 !**/[Pp]ackages/build/
+!src/frontend/packages/
+!src/frontend/packages/*
 .nuget/
 
 # ---------------------------------------------------------------

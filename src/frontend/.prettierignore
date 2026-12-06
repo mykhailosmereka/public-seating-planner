@@ -1,4 +1,6 @@
-dist
-obj
-coverage
-package-lock.json
+dist/
+node_modules/
+.turbo/
+coverage/
+pnpm-lock.yaml
+.pnpm-store/
