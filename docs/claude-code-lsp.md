@@ -9,7 +9,7 @@ Install the servers on every OS you run Claude Code from: in WSL for a WSL sessi
 ## Prerequisites
 
 - .NET 10 SDK (the same one you build the backend with)
-- Node.js with npm. On WSL, use a Linux Node (for example via [nvm](https://github.com/nvm-sh/nvm)), not the Windows install under `/mnt/c/Program Files/nodejs`.
+- Node.js with npm (for the global install below; the frontend itself uses pnpm). On WSL, use a Linux Node (for example via [nvm](https://github.com/nvm-sh/nvm)), not the Windows install under `/mnt/c/Program Files/nodejs`.
 
 ## 1. C#: install `csharp-ls`
 
@@ -28,19 +28,19 @@ Versions 0.22.0–0.28.0 target .NET 10. For the same reason, don't run a plain 
 
 `dotnet tool install --global` puts the tool in `~/.dotnet/tools` (`%USERPROFILE%\.dotnet\tools` on Windows). That folder must be on your `PATH`; the .NET SDK installer normally adds it.
 
-## 2. TypeScript: install `typescript-language-server` and TypeScript 5.x
+## 2. TypeScript: install `typescript-language-server` and TypeScript 6.x
 
 ```bash
-npm install --global typescript-language-server typescript@5.9.3
+npm install --global typescript-language-server typescript@6.0.3
 typescript-language-server --version
 ```
 
-Why the global `typescript@5.9.3`:
+Why the global `typescript@6.0.3`:
 
-- Claude Code starts the server from the repo root, which has no `node_modules`. The frontend's own TypeScript in `src/frontend/node_modules` is therefore not found, and the server falls back to a global TypeScript.
+- Claude Code starts the server from the repo root, which has no `node_modules`. The frontend's own TypeScript in `src/frontend/node_modules` (and `apps/web/node_modules`) is therefore not found, and the server falls back to a global TypeScript.
 - TypeScript 7 (the native Go rewrite) no longer ships `lib/tsserver.js`, which `typescript-language-server` requires. With a global TypeScript 7 the server fails with `Could not find a valid TypeScript installation`.
 
-Keep the global version in line with `typescript` in `src/frontend/package.json`.
+Keep the global version in line with `typescript` in `src/frontend/package.json` (installed: `pnpm-lock.yaml`). TypeScript 6 is the last line that ships `tsserver.js`.
 
 ## 3. Restart Claude Code and check
 

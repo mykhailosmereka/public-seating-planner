@@ -3,7 +3,7 @@ paths:
   - "src/SeatingPlanner.Modules.Attendees/**"
   - "src/SeatingPlanner.Modules.Attendees.Contracts/**"
   - "tests/SeatingPlanner.Modules.Attendees.Tests/**"
-  - "src/frontend/src/features/attendees/**"
+  - "src/frontend/apps/web/src/features/attendees/**"
 ---
 # Attendees context
 Before changing this context, read [`docs/bc-map.md` § Attendees](../../docs/bc-map.md#attendees) (the domain rules, including personal data), [ADR-0007](../../docs/adr/0007-event-access-verdict.md) (event access) and [ADR-0008](../../docs/adr/0008-enforce-limits-in-owning-context.md) (limits). This file says only how to code them here.

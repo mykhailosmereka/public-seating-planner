@@ -23,5 +23,5 @@ Follow-ups identified while setting up `CLAUDE.md`.
 - [ ] Note that under Aspire, connection strings and ports are mostly injected by the AppHost.
 
 ## Settings and sandbox
-- [ ] `.claude/settings.json` allows `npm run test` but not `npm test`; add the short form if wanted.
+- [ ] `.claude/settings.json` still allows `npm` commands; the frontend now uses pnpm (`pnpm lint`, `pnpm test`, ...).
 - [ ] Clean up stale comments in `.devcontainer/` files (leftover "example-…" and `../3.7-sandbox/` references).

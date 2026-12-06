@@ -27,9 +27,9 @@ reflects_commit: "197079b"
 - Orchestration: .NET Aspire 13.6.5 (`src/SeatingPlanner.AppHost/SeatingPlanner.AppHost.csproj:1`, `Aspire.Hosting.PostgreSQL` / `Aspire.Hosting.JavaScript` 13.6.5 at `:18-19`).
 - Backend: ASP.NET Core minimal APIs + `Microsoft.AspNetCore.OpenApi` 10.0.12; EF Core 10 via `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 13.6.5 (`Server.csproj:10-11`); OpenTelemetry 1.17 through `SeatingPlanner.ServiceDefaults`.
 - Database: PostgreSQL 18.3 (Aspire container; tests pin the same image by digest, `tests/SeatingPlanner.Testing/PostgresFixture.cs:27`).
-- Frontend: React 19.2, react-router 8.5, TypeScript 5.9, Vite 8, Node `^20.19 || >=22.13` (`src/frontend/package.json:7-38`).
-- Build quality: analyzers `AnalysisLevel` + `EnforceCodeStyleInBuild`, XML docs, lock files mandatory (`Directory.Build.props:7-11`); ESLint 10 + typescript-eslint 8.
-- Tests: xUnit v3 4.0 on Microsoft.Testing.Platform (`global.json:3`), Shouldly 4.3, Testcontainers.PostgreSql 4.17; frontend Vitest 5 + React Testing Library + jsdom.
+- Frontend: pnpm 11 workspace + Turborepo 2 (`src/frontend/package.json`, `pnpm-workspace.yaml`, `turbo.json`); `apps/web`: React 19.3, TypeScript 6.0, Vite 8, Tailwind CSS 4; `packages/ui`: shadcn/ui (style `base-nova` on `@base-ui/react`), `lucide-react`; Node `>=20.19`. No router yet.
+- Build quality: analyzers `AnalysisLevel` + `EnforceCodeStyleInBuild`, XML docs, lock files mandatory (`Directory.Build.props:7-11`); ESLint 10 + typescript-eslint 8 (one `eslint.config.js` per workspace package); Prettier 3 + `prettier-plugin-tailwindcss`.
+- Tests: xUnit v3 4.0 on Microsoft.Testing.Platform (`global.json:3`), Shouldly 4.3, Testcontainers.PostgreSql 4.17; frontend Vitest 5 + React Testing Library + jsdom (`apps/web`).
 - Build tooling: Cake 7.0 local tool (`.config/dotnet-tools.json`, `build.cake`) with targets `dev`, `test` (default), `lint`; CI in GitHub Actions (`.github/workflows/ci.yml`). Commands: `AGENTS.md` § Commands; sandbox variants: `.claude/rules/claude-code-sandbox.md`. License check: `node tools/check-licenses.mjs`.
 - Not in code yet: AWS, Amazon Cognito, a JWT bearer package, the Anthropic Claude API client.
 
@@ -43,7 +43,7 @@ reflects_commit: "197079b"
 | 4 | Schema per module, EF Core migrations, UUIDv7, UTC `timestamptz`, no cross-schema FKs; uniqueness → DB unique index; concurrent aggregates → `xmin` → 409 | ADR-0004 | exists, except unique indexes / `xmin` (none yet) |
 | 5 | JWT bearer auth (Cognito later) behind `ICurrentAccount`; Development-only scheme with a fixed `AccountId` until Accounts lands; share links are the only anonymous endpoints | ADR-0005 | `ICurrentAccount` + Development scheme exist; no JWT scheme, `/api` not yet `RequireAuthorization` |
 | 6 | REST JSON under `/api`, ProblemDetails for every error, additive-only changes; versioning decided when mobile starts | this map | exists (no versioning) |
-| 7 | CI: GitHub Actions on PRs — locked restore, build, test, `dotnet format --verify-no-changes`, license check; frontend `npm ci`/lint/test/build | this map | exists |
+| 7 | CI: GitHub Actions on PRs — locked restore, build, test, `dotnet format --verify-no-changes`, license check; frontend `pnpm install --frozen-lockfile`/lint/format/test/build | this map | exists |
 | 8 | Event name unique **per owner** (trimmed, case-insensitive), DB unique index on `(OwnerId, lower(Name))` once Event has an owner | ADR-0004 | pending (Event owner); global check without an index today |
 | 9 | Frontend: features never import each other; route-level screens in `src/pages/` compose features | ADR-0006 | exists (ESLint) |
 | — | Deferred to the first feature that needs it: Claude client package (license check), frontend server-cache library, design system (`/sdlc:design-system`) | — | — |
@@ -83,7 +83,7 @@ C4Container
     title Current containers — SeatingPlanner (197079b)
     Person(planner, "Host / event planner", "Creates events and views attendee lists")
     Container(apphost, "AppHost", ".NET Aspire", "Starts postgres, then migrations, then server, then webfrontend")
-    Container(spa, "webfrontend", "React 19, Vite", "SPA: events list + create, event details with attendees")
+    Container(spa, "webfrontend", "React 19, Vite, shadcn/ui", "SPA (pnpm workspace src/frontend); no screens yet")
     Container(server, "Server", "ASP.NET Core minimal APIs", "Composition root: Events and Attendees modules under /api, integration-event dispatcher, Development auth scheme, serves the built SPA")
     Container(migrations, "MigrationService", ".NET worker", "Runs every module's IModuleDatabaseInitializer (migrate, dev seed), then exits")
     ContainerDb(db, "seatingplannerdb", "PostgreSQL 18", "One schema per module: events, attendees")
@@ -127,8 +127,8 @@ Full rules: `.claude/rules/backend-modules.md`, `backend-tests.md`, `frontend.md
 - **Integration events (ADR-0003):** records derive from `IntegrationEvent` (`EventId` v7, `OccurredOn` UTC — `Shared/IntegrationEvents/IIntegrationEvent.cs:7-22`); publish with `IEventPublisher.PublishAsync` after `SaveChanges` (`IEventPublisher.cs:4-11`); handle with `IIntegrationEventHandler<T>` (`IIntegrationEventHandler.cs:14-17`), registered via `AddIntegrationEventHandler<TEvent,THandler>()` (`IntegrationEventServiceCollectionExtensions.cs:24-32`). Transport: unbounded single-reader channel (`IntegrationEventChannel.cs:9-16`), dispatcher `BackgroundService` with one DI scope per handler (`IntegrationEventDispatcher.cs:62`), handler failures logged and skipped (`:69-74`), events with no handler dropped (`:45-49`), exact-type matching (`:23-24`). Registered by `AddIntegrationEvents()` in the Server only (`Server/Program.cs:13`). Tests: `tests/SeatingPlanner.Shared.Tests/IntegrationEvents/IntegrationEventDispatcherTests.cs`.
 - **Caller identity (ADR-0005):** inject `ICurrentAccount.AccountId`; it throws when unauthenticated or the `account_id` claim is missing (`Shared/Identity/ClaimsCurrentAccount.cs:16,23-24`, `AccountClaimTypes.cs:7`). `AddApiAuthentication` registers the `Development` scheme (always signs in `DevelopmentAccount.Id` = `01a1ca7a-a000-7000-8000-000000000001`) only when `IsDevelopment` — `Server/Authentication/ApiAuthentication.cs:13-29`, `DevelopmentAuthenticationHandler.cs:18-24`, `Shared/Identity/DevelopmentAccount.cs:10`. Tests: `tests/SeatingPlanner.Server.Tests/Authentication/ApiAuthenticationTests.cs`.
 - **Tests:** one project per module mirroring `Domain/`, `Features/`, `Persistence/`, `Infrastructure/`; slices tested through `HandleAsync`; real PostgreSQL per test via `PostgresFixture` and the module's `TestDatabase` (`tests/SeatingPlanner.Modules.Events.Tests/Infrastructure/TestDatabase.cs:14-27`); AAA comments, `{Method}_{Scenario}_{ExpectedResult}`, no mocking library — `tests/SeatingPlanner.Modules.Events.Tests/Features/CreateEventTests.cs:10`.
-- **Build / CI:** `build.cake` — `test` (`:73-80`), `lint` (arch tests, `npm run lint`, `npm run format:check` (Prettier), `dotnet format` unless `--sandboxed`, license check — `:82-101`), `dev` (`:103-106`), `--msbuild-args` / `--sandboxed` (`:15-16`). CI (`.github/workflows/ci.yml`): backend job — `restore --locked-mode` (`:38`), build, `dotnet test`, format verify, license check (`:41-54`); frontend job — lint, Prettier check, test, build (`:72-75`).
-- **UI / styling:** vanilla CSS, global tokens/classes in `App.css`, co-located component CSS (detail below).
+- **Build / CI:** `build.cake` — `test` (`:73-80`), `lint` (arch tests, `pnpm lint`, `pnpm format:check` (Prettier), `dotnet format` unless `--sandboxed`, license check — `:82-101`), `dev` (`:103-106`), `--msbuild-args` / `--sandboxed` (`:15-16`). CI (`.github/workflows/ci.yml`): backend job — `restore --locked-mode` (`:38`), build, `dotnet test`, format verify, license check (`:41-54`); frontend job — pnpm install, lint, Prettier check, test, build.
+- **UI / styling:** shadcn/ui components in `packages/ui`, Tailwind CSS 4 utilities, theme tokens in `packages/ui/src/styles/globals.css` (detail below).
 
 ## Datastores
 
@@ -138,16 +138,15 @@ Full rules: `.claude/rules/backend-modules.md`, `backend-tests.md`, `frontend.md
 
 ## Frontend / UI foundation
 
-Unchanged in `197079b`.
-
-- **Component library / design system:** none (no UI kit, no `shared/ui` folder); no `docs/design/design-system.md`. Shared look comes from global CSS classes.
-- **Design tokens:** CSS custom properties in `:root`, dark by default (`src/frontend/src/App.css:2-21`) with a `prefers-color-scheme: light` override (`:25-43`) — `--card-bg`, `--item-bg`, `--text-primary/secondary/tertiary`, `--accent-gradient-*`, `--error-*`, `--skeleton-bg-*`, `--cta-height`, `--focus-color`; base styles and reduced motion in `src/frontend/src/index.css`.
-- **Styling approach:** plain CSS, one file per component (`features/attendees/AttendeesList.css`), class names prefixed by feature (`attendees-*`, `events-*`).
-- **Shared primitives (CSS classes):** `visually-hidden` (`App.css:54`), `app-*` layout (`:67-88`), `card` (`:106`), `section-header` / `section-title` (`:117,125`), `refresh-button` — the button style (`:132-153`), `error-message` (`:163`), `loading-skeleton` + `skeleton-row` (`:171,177`).
-- **State / data fetching:** no store or server-cache library; `useState` + `useEffect` with `AbortController`; typed `fetch` wrappers per feature in `api.ts` with typed errors (`NotFoundError`, `ValidationError`) — `src/frontend/src/features/events/api.ts:12-76`. Shareable view state in the URL (`useSearchParams`) — `src/frontend/src/features/attendees/AttendeesList.tsx:34`.
-- **Layers:** `features/{feature}/` imports only its own files (`no-restricted-imports` on `src/features/**`, `src/frontend/eslint.config.js:29-46`); `pages/` composes features — ADR-0006.
-- **Routing:** `react-router` routes in `src/frontend/src/App.tsx:17-27` (`/` → `EventsList`, `/events/:eventId` → `EventDetailsPage`, `*` → not found); the Server serves `index.html` for non-`/api` paths (`Server/Program.cs:48`).
-- **Closest UI precedent:** page composing features → `src/frontend/src/pages/EventDetailsPage.tsx`; list section (loading/error/empty, sortable table, pager, URL state) → `features/attendees/AttendeesList.tsx`; form with client + server validation and ARIA errors → `features/events/CreateEventForm.tsx:15-77`; tests → `AttendeesList.test.tsx`, `EventDetailsPage.test.tsx`, `EventsList.test.tsx`.
+- **Workspace:** `src/frontend` — pnpm workspace (`apps/*`, `packages/*`), tasks run by Turborepo (`turbo.json`: `build`, `lint`, `test`, `typecheck`, `dev`); root scripts `pnpm test|lint|typecheck|build|format|format:check`. `supportedArchitectures` installs Linux and Windows native bindings together (`pnpm-workspace.yaml`).
+- **App:** `apps/web` (package `web`, Aspire `webfrontend` via `AddViteApp(...).WithPnpm()`) — Vite + React, `@/` alias to `src`, `/api` proxied to the Server (`apps/web/vite.config.ts`), entry `src/main.tsx` → `ThemeProvider` → `App.tsx` (placeholder page, no screens yet).
+- **Component library / design system:** `packages/ui` (`@workspace/ui`) — shadcn/ui, style `base-nova` on Base UI, base colour neutral, `lucide-react` icons (`components.json` in both packages). Components so far: `button`, `card`; `cn` helper in `src/lib/utils.ts`. No `docs/design/design-system.md` yet.
+- **Design tokens:** CSS custom properties for light (`:root`) and dark (`.dark`) mapped to Tailwind colours via `@theme inline` in `packages/ui/src/styles/globals.css`. Fonts: `--font-sans` is Inter, `--font-mono` JetBrains Mono, `--font-serif` Source Serif 4, none of them bundled (system fallbacks); `@fontsource-variable/geist` is imported but not used by any token.
+- **Theme:** `apps/web/src/components/theme-provider.tsx` — `light`/`dark`/`system`, stored in `localStorage` (`theme`), toggled with the `d` key; `useTheme()`.
+- **State / data fetching:** none yet; the convention (typed `fetch` wrappers per feature in `api.ts`, `AbortController`, loading/error/empty states) is in `.claude/rules/frontend.md`.
+- **Layers:** `features/{feature}/` imports only its own files (`no-restricted-imports` on `src/features/**`, also via `@/features`, `@/pages`, `@/App`, in `apps/web/eslint.config.js`); `pages/` composes features — ADR-0006.
+- **Routing:** none yet (single page); the Server serves `index.html` for non-`/api` paths (`Server/Program.cs:48`).
+- **Tests:** Vitest + React Testing Library + jsdom in `apps/web` (`vite.config.ts` `test`, `src/test/setup.ts`); only `src/App.test.tsx` so far.
 
 ## Where things live / closest precedents
 
@@ -158,7 +157,7 @@ Unchanged in `197079b`.
 - A **query another context needs** → interface + DTOs in the provider's `*.Contracts`, `internal` implementation in the provider (ADR-0002). No precedent yet — the first one sets it.
 - An **integration event** → record in the publisher's `*.Contracts` (add the `Shared` reference), published after `SaveChanges`; idempotent handler in each consumer, registered with `AddIntegrationEventHandler` (ADR-0003). Only test precedents: `tests/SeatingPlanner.Shared.Tests/IntegrationEvents/TestEvents.cs`.
 - The **caller's account** → inject `ICurrentAccount`; seed owned data with `DevelopmentAccount.Id`. No module precedent yet.
-- A new **screen** → component in `src/frontend/src/features/{feature}/` (one context) or page in `src/frontend/src/pages/` (several), route in `App.tsx`.
+- A new **screen** → component in `src/frontend/apps/web/src/features/{feature}/` (one context) or page in `src/frontend/apps/web/src/pages/` (several), route in `App.tsx`; reusable UI via `pnpm dlx shadcn@latest add <name> -c apps/web` into `packages/ui`.
 - A new **HTTP request sample** → `src/SeatingPlanner.Server/SeatingPlanner.Server.http`.
 - The **Claude client** → no precedent; the first AI feature adds it to `Shared` per `docs/bc-map.md` § AI features.
 

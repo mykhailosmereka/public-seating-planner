@@ -20,8 +20,8 @@ var appHost = "src/SeatingPlanner.AppHost";
 var architectureTests = "tests/SeatingPlanner.Architecture.Tests";
 var frontend = Directory("src/frontend");
 
-// npm is a .cmd shim on Windows; Cake starts processes without a shell.
-var npm = IsRunningOnWindows() ? "npm.cmd" : "npm";
+// pnpm is a .cmd shim on Windows; Cake starts processes without a shell.
+var pnpm = IsRunningOnWindows() ? "pnpm.cmd" : "pnpm";
 
 void Run(string tool, string arguments, DirectoryPath workingDirectory = null, IDictionary<string, string> environment = null)
 {
@@ -54,14 +54,14 @@ void RunBackendTests(string project = null)
 }
 
 Task("restore")
-    .Description("Restore NuGet packages, and npm packages when src/frontend/node_modules is missing.")
+    .Description("Restore NuGet packages, and pnpm packages when src/frontend/node_modules is missing.")
     .Does(() =>
 {
     Run("dotnet", $"restore {solution} {msbuildArgs}".TrimEnd());
 
     if (!DirectoryExists(frontend + Directory("node_modules")))
     {
-        Run(npm, "ci", frontend);
+        Run(pnpm, "install --frozen-lockfile", frontend);
     }
 });
 
@@ -76,7 +76,7 @@ Task("test")
     .Does(() =>
 {
     RunBackendTests();
-    Run(npm, "test", frontend);
+    Run(pnpm, "test", frontend);
 });
 
 Task("lint")
@@ -86,9 +86,9 @@ Task("lint")
 {
     // Backend: a module may use another module only through its *.Contracts (ADR-0002).
     RunBackendTests(architectureTests);
-    // Frontend: features never import each other (ADR-0006, no-restricted-imports in eslint.config.js).
-    Run(npm, "run lint", frontend);
-    Run(npm, "run format:check", frontend);
+    // Frontend: features never import each other (ADR-0006, no-restricted-imports in apps/web/eslint.config.js).
+    Run(pnpm, "lint", frontend);
+    Run(pnpm, "format:check", frontend);
     if (sandboxed)
     {
         Warning("Skipped dotnet format: it cannot run in the Claude Code sandbox. Run it outside: dotnet format {0} --verify-no-changes", solution);

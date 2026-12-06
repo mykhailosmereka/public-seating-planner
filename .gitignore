@@ -36,6 +36,8 @@ project.fragment.lock.json
 # NuGet
 **/[Pp]ackages/*
 !**/[Pp]ackages/build/
+!src/frontend/packages/
+!src/frontend/packages/*
 .nuget/
 
 # ---------------------------------------------------------------
@@ -98,6 +100,8 @@ _ReSharper*/
 # Frontend (details in src/frontend/.gitignore)
 # ---------------------------------------------------------------
 node_modules/
+.pnpm-store/
+.turbo/
 
 # ---------------------------------------------------------------
 # OS files

@@ -1,8 +1,9 @@
 # Event: PostToolUse, matcher: Edit|Write
 # Formats the edited file with the repo's own tooling:
 #   *.cs                                  -> dotnet format whitespace (.editorconfig, CRLF)
-#   src/frontend/**/*.{ts,tsx,js,jsx,...} -> the frontend's ESLint --fix (eslint.config.js), then Prettier
-#   src/frontend/**/*.{css,html,json,md}  -> Prettier (.prettierrc.json, .prettierignore)
+#   src/frontend/**/*.{ts,tsx,js,jsx,...} -> ESLint --fix of the file's workspace package
+#                                            (apps/web, packages/ui: eslint.config.js), then Prettier
+#   src/frontend/**/*.{css,html,json,md}  -> Prettier (src/frontend/.prettierrc, .prettierignore)
 # Full style/analyzer formatting needs a project load and is too slow per edit; it stays in
 # `dotnet cake --target=lint`. Never blocks the tool call: failures are reported on stderr only.
 set -uo pipefail
@@ -45,12 +46,14 @@ case "$REL" in
     command -v node >/dev/null 2>&1 || exit 0
     cd "$FRONTEND" || exit 0
     # ESLint --fix first (code fixes), then Prettier has the last word on layout.
+    # ESLint lives in each workspace package (apps/*, packages/*), not in the workspace root.
     case "$FILE" in
       *.css|*.html|*.json|*.md) ;;
-      *)
-        [ -f node_modules/eslint/bin/eslint.js ] \
-          && { node node_modules/eslint/bin/eslint.js --fix --no-warn-ignored "$FILE" >&2 \
-            || true; } # remaining lint errors are reported by `npm run lint`; don't fail the edit
+      apps/*/*|packages/*/*)
+        PKG="$(printf '%s' "$FILE" | cut -d/ -f1-2)"
+        [ -f "$PKG/node_modules/eslint/bin/eslint.js" ] \
+          && { (cd "$PKG" && node node_modules/eslint/bin/eslint.js --fix --no-warn-ignored "${FILE#"$PKG"/}" >&2) \
+            || true; } # remaining lint errors are reported by `pnpm lint`; don't fail the edit
         ;;
     esac
     [ -f node_modules/prettier/bin/prettier.cjs ] \

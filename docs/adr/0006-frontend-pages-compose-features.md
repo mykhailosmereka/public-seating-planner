@@ -52,3 +52,7 @@ Option 2 keeps the coupling, just tidier. Option 3 turns `shared` into domain co
 ## Links
 
 - `AGENTS.md` § Architecture; ADR-0002 (the same rule for backend modules); `.claude/rules/frontend.md`; `docs/architecture-map.md` § Frontend / UI foundation
+
+## Update 2026-12-06
+
+The SPA moved into a pnpm workspace: features are now in `src/frontend/apps/web/src/features/{feature}/`, pages in `src/frontend/apps/web/src/pages/`, and the rule in `apps/web/eslint.config.js` also blocks imports through the `@/` alias. The screens named above were removed with the old SPA and will be rebuilt there.

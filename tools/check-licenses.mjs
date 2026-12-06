@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails (exit 2) if any NuGet or npm dependency, direct or transitive, has a license
-// outside the allowlist. Reads restore outputs (obj/project.assets.json) and
-// src/frontend/package-lock.json, so run `dotnet restore` / `npm install` first.
+// outside the allowlist. Reads restore outputs (obj/project.assets.json) and the
+// installed src/frontend/node_modules/.pnpm, so run `dotnet restore` / `pnpm install` first.
 //
 // Usage:
 //   node tools/check-licenses.mjs            full check (CI / manual)
@@ -21,6 +21,7 @@ const ALLOWED = new Set([
   "BlueOak-1.0.0", "CC0-1.0", "Unlicense", "Zlib", "PostgreSQL", "Python-2.0",
   "MPL-2.0",   // file-level copyleft only; fine while unmodified
   "CC-BY-4.0", // data packages such as caniuse-lite
+  "OFL-1.1",   // SIL Open Font License: fonts such as @fontsource-variable/geist
 ]);
 
 // Reviewed packages whose license metadata is not an SPDX id. Keyed by name@version
@@ -65,21 +66,26 @@ function checkNuGet() {
 }
 
 function checkNpm() {
-  const lockPath = join(frontendDir, "package-lock.json");
-  if (!existsSync(lockPath)) return [];
-  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  const result = [];
-  for (const [path, pkg] of Object.entries(lock.packages ?? {})) {
-    if (!path || pkg.link) continue;
-    const name = pkg.name ?? path.replace(/^.*node_modules\//, "");
-    let license = pkg.license;
-    if (!license) {
-      try { license = JSON.parse(readFileSync(join(frontendDir, path, "package.json"), "utf8")).license; } catch { }
-    }
+  // pnpm installs every package, direct or transitive, once under node_modules/.pnpm/{name@version...}/node_modules/{name}.
+  // Packages for other platforms are not installed and so not checked; pnpm-workspace.yaml
+  // (supportedArchitectures) installs the Linux and Windows ones.
+  const storeDir = join(frontendDir, "node_modules", ".pnpm");
+  if (!existsSync(storeDir)) return [];
+  const found = new Map();
+  for (const entry of readdirSync(storeDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === "node_modules") continue;
+    const modules = join(storeDir, entry.name, "node_modules");
+    // The entry's own package: "@scope+name@1.2.3_peer..." -> "@scope/name".
+    const name = entry.name.slice(0, entry.name.indexOf("@", 1)).replace("+", "/");
+    const manifestPath = join(modules, name, "package.json");
+    if (!existsSync(manifestPath)) continue;
+    const pkg = JSON.parse(readFileSync(manifestPath, "utf8"));
+    let license = pkg.license ?? (Array.isArray(pkg.licenses) ? pkg.licenses.map(l => l.type ?? l).join(" OR ") : undefined);
     if (license && typeof license === "object") license = license.type;
-    result.push({ id: `npm:${name}@${pkg.version}`, license: license ?? "none", project: "frontend" });
+    const id = `npm:${pkg.name}@${pkg.version}`;
+    if (!found.has(id)) found.set(id, { id, license: license ?? "none", project: "frontend" });
   }
-  return result;
+  return [...found.values()];
 }
 
 function runCheck() {
@@ -108,7 +114,7 @@ function hookMode() {
 
   if (tool === "Bash") {
     const cmd = ti.command ?? "";
-    const relevant = /\bdotnet\s+(add\b.*\bpackage|restore|remove\b.*\bpackage)\b|\bnpm\s+(i|install|add|update|up|ci|uninstall)\b/.test(cmd);
+    const relevant = /\bdotnet\s+(add\b.*\bpackage|restore|remove\b.*\bpackage)\b|\bpnpm\s+(i|install|add|update|up|remove|rm|uninstall)\b/.test(cmd);
     if (!relevant) return 0;
   } else if (tool === "Edit" || tool === "Write" || tool === "MultiEdit") {
     const file = ti.file_path ?? "";
@@ -122,7 +128,7 @@ function hookMode() {
         return 2;
       }
     } else if (/package\.json$/.test(file)) {
-      console.error("package.json changed: run `npm install` in src/frontend so the license check can see the new dependencies.");
+      console.error("package.json changed: run `pnpm install` in src/frontend so the license check can see the new dependencies.");
       return 2;
     } else {
       return 0;
