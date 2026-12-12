@@ -11,9 +11,10 @@ with spreadsheets and paper sketches. Changes (an attendee drops out, a couple m
 the plan, and nobody sees which seating rules are broken.
 
 ## Goals
-1. A host creates an **event**, builds its **attendee list** (by hand or CSV import) and records who belongs
-   together (**groups**) and strict **rules** between attendees (next to, same table, apart).
-2. The host lays out **tables and seats** on a free canvas in one or more **seating plans** per event and
+1. An account creates an **event** (and so becomes its **owner**), builds its **attendee list** (by hand or
+   CSV import) and records who belongs together (**groups**) and strict **rules** between attendees (next to,
+   same table, apart).
+2. The owner lays out **tables and seats** on a free canvas in one or more **seating plans** per event and
    seats attendees by drag and drop.
 3. The app shows every **broken rule** in a plan at once and keeps plans consistent when attendees are
    removed or tables change.
@@ -59,34 +60,35 @@ the plan, and nobody sees which seating rules are broken.
 - AC-3 Reaching any Free-tier limit rejects the action with a clear error and leaves existing data unchanged.
 
 **Events**
-- AC-4 A host can create, edit, archive and delete an event with name, date and venue. Names are unique per
-  owner (trimmed, case-insensitive). Archived events are read-only everywhere and still count toward the limit.
+- AC-4 An account can create an event with name, date and venue and becomes its owner; the owner can edit,
+  archive and delete it. Names are unique per owner (trimmed, case-insensitive). Archived events are read-only
+  everywhere and still count toward the limit.
 - AC-5 Deleting an event removes its attendees, groups, rules, plans, share links and suggestions.
 - AC-6 Duplicating an event creates a new event and copies, as chosen: attendees; groups and rules (only with
   attendees); seating plans with tables but without seat assignments.
 
 **Attendees**
-- AC-7 A host can add, edit and remove attendees (full name, notes) and import a CSV: all rows or none, within the limit.
-- AC-8 A host can create groups (couple of exactly two; family, friends, colleagues) and strict rules
+- AC-7 The owner can add, edit and remove attendees (full name, notes) and import a CSV: all rows or none, within the limit.
+- AC-8 The owner can create groups (couple of exactly two; family, friends, colleagues) and strict rules
   (next to, same table, apart). Contradicting strict constraints are reported, not rejected.
 - AC-9 Removing an attendee removes their memberships and rules, disbands a couple left with one member,
   and unseats them in every plan.
 
 **Seating plans**
-- AC-10 A host can add round or rectangular tables, move, rotate, rename and resize them; seats are numbered
+- AC-10 The owner can add round or rectangular tables, move, rotate, rename and resize them; seats are numbered
   around the table. Removing seats or a table unseats whoever sat there.
 - AC-11 Dropping an attendee on a table takes the first free seat (a full table rejects it); dropping on an
   occupied seat swaps the two. A seat holds one attendee; an attendee has at most one seat per plan.
 - AC-12 After every change the plan lists broken strict constraints and marks the affected seats; manual
   moves that break them are allowed.
-- AC-13 A host can create and revoke share links; a link shows the live plan read-only (tables, seats, seated
+- AC-13 The owner can create and revoke share links; a link shows the live plan read-only (tables, seats, seated
   names only) without signing in, and dies with its plan.
 
 **Seating Assistant**
-- AC-14 A host can request a suggestion for a plan (one open suggestion per plan). Without wishes no AI is
+- AC-14 The owner can request a suggestion for a plan (one open suggestion per plan). Without wishes no AI is
   called and no credits are used; the same input gives the same result.
 - AC-15 With wishes, one credit is reserved; it is consumed on success and released if the AI fails, in which
-  case the suggestion is built without the wishes and the host is told so. No credits left → no AI call.
+  case the suggestion is built without the wishes and the owner is told so. No credits left → no AI call.
 - AC-16 Accepting replaces the plan's seating after a warning; if the plan changed, a suggested attendee was
   removed or the event was archived, the suggestion is discarded instead.
 

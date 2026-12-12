@@ -55,7 +55,7 @@ All six contexts of `docs/bc-map.md` as modules of one Server process.
 ```mermaid
 C4Container
     title Target containers — SeatingPlanner MVP
-    Person(planner, "Host / event planner", "Plans events, attendees and seating")
+    Person(planner, "Owner (host or event planner)", "Plans events, attendees and seating")
     Person(viewer, "Share-link viewer", "Sees one plan read-only, anonymous")
     System_Ext(cognito, "Amazon Cognito", "Sign-up, sign-in, issues JWTs")
     System_Ext(claude, "Anthropic Claude API", "Interprets seating wishes")
@@ -81,7 +81,7 @@ README folders; Cognito and the Claude API are not integrated.
 ```mermaid
 C4Container
     title Current containers — SeatingPlanner (197079b)
-    Person(planner, "Host / event planner", "Creates events and views attendee lists")
+    Person(planner, "Owner (host or event planner)", "Creates events and views attendee lists")
     Container(apphost, "AppHost", ".NET Aspire", "Starts postgres, then migrations, then server, then webfrontend")
     Container(spa, "webfrontend", "React 19, Vite, shadcn/ui", "SPA (pnpm workspace src/frontend); no screens yet")
     Container(server, "Server", "ASP.NET Core minimal APIs", "Composition root: Events and Attendees modules under /api, integration-event dispatcher, Development auth scheme, serves the built SPA")
