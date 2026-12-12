@@ -129,7 +129,8 @@ It is separate from Attendees because the two change different state and are not
 - the attendee list has rules of its own (groups, seating rules, import, the attendee limit) and holds personal data, while the event holds none.
 
 **Contents**
-- `Event`: name, date, venue, owner account, status (`Active`, `Archived`).
+- `Event`: name, date (optional), venue (optional), owner account, status (`Active`, `Archived`).
+- Only the name is required to create an event; the owner adds the date and venue once they know them. Every context must handle an event without a date or venue.
 - The date is one calendar day, with no time and no time zone. Past dates are allowed.
 - Only the owner can see or change an event. For any other account it does not exist.
 - Event names are unique per owner (trimmed, case-insensitive), across all of the owner's events, archived ones included; different owners may use the same name.
