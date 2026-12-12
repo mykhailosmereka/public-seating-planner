@@ -1,7 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
-    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"
+    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
+    "TURBO_TELEMETRY_DISABLED": "1"
   },
   "permissions": {
     "allow": [
@@ -15,11 +16,12 @@
       "Bash(dotnet tool restore)",
       "Bash(dotnet cake --target=test)",
       "Bash(dotnet cake --target=dev)",
-      "Bash(npm run lint)",
-      "Bash(npm run build)",
-      "Bash(npm run test)",
-      "Bash(npm test)",
-      "Bash(npm run typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm build)",
+      "Bash(pnpm test)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm format:check)",
+      "Bash(pnpm --filter *)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git fetch*)",
@@ -57,8 +59,12 @@
     "ask": [
       "Bash(dotnet ef database update*)",
       "Bash(dotnet ef migrations remove*)",
-      "Bash(npm install*)",
-      "Bash(npm audit fix*)",
+      "Bash(pnpm install*)",
+      "Bash(pnpm add*)",
+      "Bash(pnpm remove*)",
+      "Bash(pnpm update*)",
+      "Bash(pnpm dlx*)",
+      "Bash(pnpm audit*)",
       "Bash(git commit*)",
       "Bash(git push*)",
       "Bash(git checkout*)"
@@ -110,7 +116,6 @@
   "sandbox": {
     "enabled": true,
     "allowUnsandboxedCommands": false,
-    "excludedCommands": ["dotnet format src/SeatingPlanner.slnx --verify-no-changes", "timeout -s INT 180 dotnet cake --target=dev"],
     "network": {
       "allowedDomains": [
         "api.anthropic.com",
@@ -129,7 +134,11 @@
       "allowWrite": [
         "~/.nuget/packages",
         "~/.local/share/NuGet",
-        "~/.dotnet/toolResolverCache"
+        "~/.dotnet/toolResolverCache",
+        "~/.local/share/pnpm",
+        "/run/user/1000/pnpm-store-operation-locks-1000",
+        "/run/user/1000/pnpm-dir-locks-1000",
+        "/run/user/1000/pnpm-modules-swaps-1000"
       ],
       "denyRead": [
         "**/.ssh",
@@ -141,6 +150,10 @@
         "**/appsettings.Production.json",
         "~/.microsoft/usersecrets"
       ]
-    }
+    },
+    "excludedCommands": [
+      "dotnet format src/SeatingPlanner.slnx --verify-no-changes",
+      "timeout -s INT 180 dotnet cake --target=dev"
+    ]
   }
 }

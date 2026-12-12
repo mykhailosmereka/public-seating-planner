@@ -46,9 +46,13 @@ jobs:
       - name: Format
         run: dotnet format src/SeatingPlanner.slnx --verify-no-changes --no-restore
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          package_json_file: src/frontend/package.json
+
       - name: Install frontend packages (for the license check)
         working-directory: src/frontend
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: License check
         run: node tools/check-licenses.mjs
@@ -62,14 +66,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          package_json_file: src/frontend/package.json
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version-file: src/frontend/package.json
-          cache: npm
-          cache-dependency-path: src/frontend/package-lock.json
+          cache: pnpm
+          cache-dependency-path: src/frontend/pnpm-lock.yaml
 
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+      - run: pnpm build

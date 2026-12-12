@@ -18,7 +18,9 @@ var server = builder.AddProject<Projects.SeatingPlanner_Server>("server")
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 
-var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
+// The SPA is apps/web in the pnpm workspace src/frontend; pnpm install there installs the whole workspace.
+var webfrontend = builder.AddViteApp("webfrontend", "../frontend/apps/web")
+    .WithPnpm()
     .WithReference(server)
     .WaitFor(server);
 

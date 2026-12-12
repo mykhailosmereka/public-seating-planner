@@ -3,7 +3,7 @@ paths:
   - "src/SeatingPlanner.Modules.Events/**"
   - "src/SeatingPlanner.Modules.Events.Contracts/**"
   - "tests/SeatingPlanner.Modules.Events.Tests/**"
-  - "src/frontend/src/features/events/**"
+  - "src/frontend/apps/web/src/features/events/**"
 ---
 # Events context
 Before changing this context, read [`docs/bc-map.md` § Events](../../docs/bc-map.md#events) (the domain rules), [ADR-0007](../../docs/adr/0007-event-access-verdict.md) (access verdict) and [ADR-0008](../../docs/adr/0008-enforce-limits-in-owning-context.md) (limits). This file says only how to code them here. The code at `197079b` is a stub (id and name only).

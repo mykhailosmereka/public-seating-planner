@@ -6,7 +6,7 @@ the domain design is [`docs/bc-map.md`](docs/bc-map.md); decisions are in [`docs
 
 ## Style
 - **Modular monolith** (ADR-0001): one ASP.NET Core Server hosts every bounded context as a module,
-  orchestrated by .NET Aspire with PostgreSQL and a React SPA. A mobile app later uses the same `/api`.
+  orchestrated by .NET Aspire with PostgreSQL and a React SPA (pnpm workspace in `src/frontend`). A mobile app later uses the same `/api`.
 - **Vertical slices** inside a module: one folder per feature (`Features/{Feature}/`), not per layer.
 - **One module per bounded context** (Accounts, Subscriptions, Events, Attendees, Seating Plans,
   Seating Assistant). Each owns its schema; no cross-schema foreign keys (ADR-0004).
@@ -22,7 +22,7 @@ Server, MigrationService ──► Modules.{Name} ──► Modules.{Name}.Contr
 - `*.Contracts`: plain interfaces, records, enums. No EF Core, ASP.NET Core, packages or logic.
 - `Shared`: technical infrastructure only, never domain code.
 - Hosts are composition roots: they register modules and map endpoints, nothing else.
-- Frontend: `src/features/{feature}` never imports another feature; `src/pages/` composes them (ADR-0006).
+- Frontend: `apps/web/src/features/{feature}` never imports another feature; `apps/web/src/pages/` composes them (ADR-0006).
 - Checked by `tests/SeatingPlanner.Architecture.Tests` and ESLint (`dotnet cake --target=lint`).
 
 ## Where logic lives
@@ -36,7 +36,8 @@ Server, MigrationService ──► Modules.{Name} ──► Modules.{Name}.Contr
 | Caller's identity | `ICurrentAccount` from `Shared` (ADR-0005); Development signs in a fixed account |
 | Event transport, DB helpers, AI client (later) | `SeatingPlanner.Shared` |
 | Migrating every schema at startup | `SeatingPlanner.MigrationService` |
-| Screens | `src/frontend/src/features/{feature}/`, multi-context screens in `src/pages/` |
+| Screens | `src/frontend/apps/web/src/features/{feature}/`, multi-context screens in `apps/web/src/pages/` |
+| Reusable UI components, theme tokens | `src/frontend/packages/ui` (shadcn/ui) |
 
 ## Communication
 - **Calls**: in-process, synchronous, mostly queries on the provider's contract.

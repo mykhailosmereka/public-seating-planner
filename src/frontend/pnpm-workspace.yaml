@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  esbuild: true
+  msw: false
+
+# Install the native bindings (rolldown, lightningcss, Tailwind oxide, ...) for both Linux (WSL)
+# and Windows, so one node_modules works from either side.
+supportedArchitectures:
+  os: [current, linux, win32]
+  cpu: [current, x64]
+  libc: [current, glibc]
