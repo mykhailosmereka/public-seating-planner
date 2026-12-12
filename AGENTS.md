@@ -54,3 +54,4 @@
 ## Git
 - Never commit or push without explicit approval.
 - No direct commits to `main` or `release/*`; use a branch and PR. Branch names: `feature/{short-description}`, `bugfix/{short-description}`, `hotfix/{description}`, `release/{version}`, `chore/{description}` (non-code task, e.g. `chore/update-dependencies`).
+- `hotfix/*` branches target `main`.
