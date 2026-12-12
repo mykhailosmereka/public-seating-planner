@@ -163,9 +163,9 @@ Options:
     description: "Skill deletes the item and renumbers later items."
 ```
 
-## Junior-friendly explanations (mandatory from 2026-05-23)
+## Junior-friendly explanations
 
-Every `AskUserQuestion` in this skill is phrased so that a **junior developer or a PM without a technical background** can understand what each PRD item (US / AC / NFR / KPI) means, how the options differ and what each choice leads to — without someone next to them to explain. The old template («1-sentence framing», 4-word labels) is deprecated.
+Every `AskUserQuestion` in this skill is phrased so that a **junior developer or a PM without a technical background** can understand what each PRD item (US / AC / NFR / KPI) means, how the options differ and what each choice leads to — without someone next to them to explain.
 
 ### Mandatory shape
 
@@ -192,14 +192,14 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
 - Technical terms without an explanation (GWT, cursor, idempotent, NFR, SLA, RPO/RTO, etc.)
 - Trade-offs hidden in a follow-up
 
-### Counter-example (deprecated shape)
+### Counter-example (too terse)
 
 ```
 - label: "Approve as-is"
   description: "Skill keeps US-03 verbatim and moves to the next item."
 ```
 
-### Correct (mandatory shape)
+### Correct
 
 ```
 - label: "Accept US-03 as is"
