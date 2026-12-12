@@ -7,8 +7,8 @@ description: >
   Use to turn a raw feature idea into a reviewed PRD.md — a lightweight Socratic interview
   front (capture the idea, deep-dive the problem) merged with a full product spec (context,
   goals, user stories, acceptance criteria, NFRs, KPIs). Triggers on "/sdlc:write-prd {slug}",
-  "write PRD for {slug}", "draft PRD for {slug}", "PRD для {slug}", "write spec for {slug}",
-  "product requirements for {slug}", "напиши PRD {slug}", "опиши вимоги", "зафіксуй ідею".
+  "write PRD for {slug}", "draft PRD for {slug}", "PRD for {slug}", "write spec for {slug}",
+  "product requirements for {slug}", "capture the requirements for {slug}", "capture the idea".
   Opens by setting the interview-depth dial (easy/medium/hard), drafts from templates/PRD-template.md,
   validates each acceptance criterion Socratically, runs a clean-context critic (sdlc:critic),
   then writes docs/features/{slug}/PRD.md. Hard refuse if idea-brief.md or CONTEXT.md missing.
@@ -16,7 +16,7 @@ triggers:
   - /sdlc:write-prd
   - "write PRD for"
   - "draft PRD for"
-  - "PRD для"
+  - "PRD for"
   - "write spec for"
   - "product requirements for"
 stage: "03"
@@ -89,6 +89,6 @@ PM + Tech Lead (co-authors). PM drives goals / non-goals / KPIs; Tech Lead drive
 - [`./references/draft-generation.md`](./references/draft-generation.md) — per-section sources, 5 AC coverage types, stack-agnostic forbidden tokens.
 - [`./references/socratic-loop.md`](./references/socratic-loop.md) — write-prd's delta over the shared Socratic loop (sections walked, use-case floor, decision-types).
 - [`./references/critic.md`](./references/critic.md) — write-prd's delta over the shared critic (F5 structural floor + F6 forbidden-token specialization).
-- [`./references/ask-examples.md`](./references/ask-examples.md) — explanatory `AskUserQuestion` shape for US / AC / NFR / KPI + critic-finding examples (junior-friendly Ukrainian).
+- [`./references/ask-examples.md`](./references/ask-examples.md) — explanatory `AskUserQuestion` shape for US / AC / NFR / KPI + critic-finding examples (junior-friendly plain English).
 - [`./references/checklist.md`](./references/checklist.md) — Definition of Done + full anti-patterns.
 - [`./templates/PRD-template.md`](./templates/PRD-template.md) — output scaffold; inline `<!-- Skill instruction: ... -->` comments are the per-section generation contract.
