@@ -114,3 +114,7 @@ $RECYCLE.BIN/
 *~
 *.swp
 CLAUDE.local.md
+
+# Claude Code per-developer settings (SDLC plugin)
+.claude/*.local.md
+.worktrees/
