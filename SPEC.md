@@ -60,8 +60,8 @@ the plan, and nobody sees which seating rules are broken.
 - AC-3 Reaching any Free-tier limit rejects the action with a clear error and leaves existing data unchanged.
 
 **Events**
-- AC-4 An account can create an event with name, date and venue and becomes its owner; the owner can edit,
-  archive and delete it. Names are unique per owner (trimmed, case-insensitive). Archived events are read-only
+- AC-4 An account can create an event with only a name and becomes its owner; the date and venue are optional
+  and can be added later. The owner can edit, archive and delete it. Names are unique per owner (trimmed, case-insensitive). Archived events are read-only
   everywhere and still count toward the limit.
 - AC-5 Deleting an event removes its attendees, groups, rules, plans, share links and suggestions.
 - AC-6 Duplicating an event creates a new event and copies, as chosen: attendees; groups and rules (only with
