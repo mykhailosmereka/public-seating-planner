@@ -17,7 +17,7 @@ The authoritative format for each section is the `<!-- Skill instruction: ... --
 - **§4 User stories** — ≥5 US (no upper cap) in `As a <role> / I want / So that` form. Skill proposes as many as needed to cover all roles from CONTEXT glossary + all goals from §2. Roles **only** from CONTEXT glossary (no `user`/`admin` invented if the glossary defines specific roles).
 - **§5 Acceptance criteria** — see the §5 AC contract below.
 - **§6 NFR table** — recommended-list rows with numeric targets. No «fast»/«reliable»/«high». Measurement = concrete production metric name. TBD allowed only with owner + due tied to a row in §8.
-- **§6.1 Security / privacy** — data classification, personal data touched, authZ/authN impact (surface-neutral — no endpoint/route language; `architecture-design` derives the surfaces), **3-5 abuse cases** (cross-tenant access, draft-leak, injection through URL/text fields, spam-create with rate limit, optional token misuse — each with the business response), security review verdict.
+- **§6.1 Security / privacy** — data classification, personal data touched, authZ/authN impact (surface-neutral — no endpoint/route language; `architecture-design` derives the surfaces), **3-5 abuse cases** (another account reaching the owner's event, a guessed or leaked share link, injection through attendee names in an imported list, creating past a Free-tier limit, spending someone's AI credits — each with the business response), security review verdict.
 - **§7 Metrics / KPIs** — ≥3 metrics (no upper cap), baseline → target with timeframe. baseline=0 OK for new feature; baseline=TBD requires a measurement plan inline.
 - **§8 Open questions** — 2-4 entries, each with owner + due (date or stage trigger). Format: `- [ ] <question>? Default now: <X>. — owner: <name/role>, due: <date or stage>`.
 
@@ -29,9 +29,9 @@ Five coverage types, at least one each:
 
 1. **happy** — actor does the main flow → system records the outcome and confirms.
 2. **error** — actor submits invalid input → system blocks it and explains the reason (phrase as «system shows the actor that <field> must be <constraint>»; no HTTP code, no error-code string).
-3. **authorization** — actor lacks permission (cross-tenant / cross-role / not-owner) → system denies access or hides existence; rationale in business terms (no `403`/`404`).
+3. **authorization** — actor lacks permission (cross-tenant / cross-role / not-owner) → system denies access or hides existence; rationale in business terms (no `403`/`404`). E.g. another account opens the owner's event → for it the event does not exist (SPEC AC-2).
 4. **domain invariant** — actor violates a named invariant → system blocks the action and names the invariant in plain language (no error-code-string, no `409`).
-5. **cross-context** — actor's action depends on state in another bounded context → system enforces the cross-context rule.
+5. **cross-context** — actor's action depends on state in another bounded context → system enforces the cross-context rule. E.g. adding a 41st attendee is refused because the Free tier allows 40 per event (Attendees ← Subscriptions); a seating plan needs its event to exist (Seating Plans ← Events).
 
 ## Forbidden tokens in §5 AC (stack-agnostic, zero tolerance)
 

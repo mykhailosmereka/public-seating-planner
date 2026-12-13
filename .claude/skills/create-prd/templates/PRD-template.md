@@ -52,7 +52,7 @@ Example:
 **I want** <action>
 **So that** <observable benefit>
 
-Roles ONLY from the glossary (no invented `user`/`admin`). Title is 3-6 words describing the action, not the entity («Share a seating plan», not «Seating plan sharing»).
+Roles ONLY from the glossary (no invented `user`/`admin`) — here: owner (the account planning an event) and attendee (on a guest list, no account), as in `docs/features/events/CONTEXT.md`. Title is 3-6 words describing the action, not the entity («Share a seating plan», not «Seating plan sharing»).
 Each US is covered by at least one AC in §5. -->
 
 ### US-01: <title>
@@ -92,23 +92,23 @@ Allowed: glossary roles, domain-invariant NAMES as natural-language phrases («o
 The 5 mandatory coverage types (at least 1 each):
 1. happy — actor does the main flow → system records the outcome and confirms.
 2. error — actor submits invalid input → system blocks it and explains the reason in plain language.
-3. authorization — actor lacks permission → system denies access OR hides existence (rationale in business terms).
+3. authorization — actor lacks permission → system denies access OR hides existence (rationale in business terms). E.g. another account opens the owner's event → for it the event does not exist.
 4. domain invariant — actor violates a named invariant → system blocks and names the invariant plainly.
-5. cross-context — actor's action depends on state in another bounded context → system enforces the cross-context rule.
+5. cross-context — actor's action depends on state in another bounded context → system enforces the cross-context rule. E.g. adding a 41st attendee is refused because the Free tier allows 40 per event (Attendees ← Subscriptions).
 
 Tag each AC with its US-NN. Concurrent edge → add as AC-NNb, still in business language. -->
 
 ### AC-01 (US-01) — happy path
 
-**Given** an authorized <role> owns a draft <domain-object>
-**When** the <role> attempts to publish the <domain-object>
-**Then** the system records the <domain-object> as published and confirms to the <role>
+**Given** an authorized <role> owns a <domain-object>
+**When** the <role> attempts to <action> the <domain-object>
+**Then** the system records the <outcome> and confirms it to the <role>
 
 ### AC-02 (US-01) — domain invariant violation
 
-**Given** an authorized <role> owns a draft <domain-object> with no child <sub-objects>
-**When** the <role> attempts to publish the <domain-object>
-**Then** the system blocks the publication and tells the <role> that at least one <sub-object> must be published first
+**Given** an authorized <role> owns a <domain-object> with no <sub-objects>
+**When** the <role> attempts to <action> the <domain-object>
+**Then** the system blocks the <action> and tells the <role> that at least one <sub-object> must exist first
 
 ## 6. Non-functional requirements
 
@@ -120,24 +120,25 @@ Tag each AC with its US-NN. Concurrent edge → add as AC-NNb, still in business
 | Latency p95 <read/list operation> | ≤ <N ms> | <metric source> |
 | Throughput | ≥ <N req/s> per instance | smoke test in CI |
 | Availability | 99.X% | monthly SLO window |
+| Scale | works for an event with 500 attendees | <load test / measurement> |
 | <Concurrency / Accuracy> | <safety guarantee> | <how enforced> |
 
 ## 6.1 Security / privacy
 
 <!-- Skill instruction:
 - Data classification: public / internal / confidential / regulated (one word + 1-sentence rationale).
-- Personal data touched: none, OR list new fields with type + sensitivity.
+- Personal data touched: none, OR list new fields with type + sensitivity. Attendee names, groups and seating wishes are personal data of people who have no account.
 - AuthZ/AuthN impact: which capabilities / permission checks are added. Stay surface-neutral — no endpoint/route language; `architecture-design` derives the surfaces.
-- Abuse cases (3-5): cross-tenant access, draft/data leak, injection through URL/text fields, spam-create with a rate limit, optional token misuse — each with the business response (deny vs hide-existence; rationale, not status codes).
+- Abuse cases (3-5): another account reaching the owner's event, a guessed or leaked share link (it shows attendees' names), injection through attendee names in an imported list, creating past a Free-tier limit, spending someone's AI credits — each with the business response (deny vs hide-existence; rationale, not status codes).
 - Security review verdict: Required (M+ / new authz boundary / new PII) or N/A with a concrete reason. -->
 
 - **Data classification:** <...>
 - **Personal data touched:** <...>
 - **AuthZ/AuthN impact:** <...>
 - **Abuse cases:**
-  - <cross-tenant>: <business response>
-  - <data-leak>: <how hidden>
-  - <spam>: rate limit <N per minute per user>
+  - <another account>: <business response>
+  - <share-link leak>: <how hidden>
+  - <limit abuse>: <Free-tier limit or rate limit that stops it>
 - **Security review:** <Required / N/A with reason>
 
 ## 7. Metrics / KPIs
@@ -147,7 +148,7 @@ Skill proposes as many as RICE drivers from idea-brief §11 + Recommendation §1
 baseline=0 OK for a new feature. baseline=TBD requires a measurement plan inline.
 
 What to include:
-- Adoption rate — share of active users who completed the target action within 30 days.
+- Adoption rate — share of active owners who completed the target action within 30 days.
 - Engagement uplift / retention — return-to-feature rate in a cohort with at least N uses.
 - Quality / accuracy — error rate, drift, retry count (feature-specific).
 - Latency p95 — as in NFR (repeated here as a KPI for post-release tracking). -->
