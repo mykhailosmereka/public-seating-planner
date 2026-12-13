@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Accepted
 owner: "Mykhailo Smereka"
 reviewers: ["Tech Lead", "Security Lead"]
 updated_at: "2026-12-13"
@@ -41,7 +41,9 @@ Latency, time to interactive and accessibility (PRD §6) are further scenarios i
 | Tech Lead | SAD approval | Yes |
 | PM (Mykhailo Smereka) | PRD owner; §10 quality goals, §11 risk severities | No |
 
-<!-- Decision overrides (¶4) — filled by the Step-7 critic resolution loop; empty otherwise. -->
+<!-- Decision overrides (¶4) — filled by the Step-7 critic resolution loop. -->
+
+- **Decision override: stale saves of event details are refused (`xmin` → 409), against PRD AC-08 and the PRD §1 "Last save wins" bullet** — rationale (author): follow the repo convention of project ADR-0004; the PRD is to be updated (§11).
 
 ## 2. Constraints
 
@@ -145,7 +147,7 @@ src/SeatingPlanner.Modules.Events/
 ├── Features/CreateEvent/           changed: owner from ICurrentAccount, limit lock + count (ADR-0010), name unique per owner
 ├── Features/GetEvents/             changed: owner filter, three-band order with the client's date, limit + count in the response
 ├── Features/GetEvent/              changed: owner filter (the hub's data)
-├── Features/UpdateEventDetails/    new: replaces name, date and venue together (last save wins, §8)
+├── Features/UpdateEventDetails/    new: replaces name, date and venue together; version-checked, a stale save → 409 (xmin, §8)
 ├── Features/DeleteEvent/           new: hard delete, then EventDeleted
 ├── Access/EventAccess.cs           internal IEventAccess: same id + owner check as the slices
 ├── Limits/FixedEventLimit.cs       internal IEventLimit: returns 1 (ADR-0010)
@@ -165,7 +167,7 @@ src/frontend/apps/web/src/
 **Shape decisions (inline):**
 - **No `Status` column yet.** Archive is a non-goal (PRD §3); the archive feature adds the column and its migration.
 - **`EventAccessResult.ReadOnly` is defined now** (project ADR-0007) but not returned until archive exists, so consumers map all three results from day one.
-- **One update slice** replaces name, date and venue together; clearing the date or venue sends an empty value (AC-05, AC-08).
+- **One update slice** replaces name, date and venue together; clearing the date or venue sends an empty value (AC-05). The request carries the version the client last read; a stale save is refused (§8).
 - **Typed-name delete confirmation is UI-only.** The API's delete takes no name; the confirmation protects the owner from a misclick, ownership already protects the event. A future mobile client builds the same dialog.
 - **Dev seed keeps its five events**, now owned by `DevelopmentAccount.Id` and given dates that cover every band of the list order (undated, upcoming, today, past), so the list can be tried in Development. The seed also adds one event owned by a second fixed account, which the Development sign-in never sees, so "not found" for another owner's event (AC-21) can be tried by opening its id. Consequence: the Development account starts over its own event limit, so create shows as unavailable there until seeded events are deleted; the seed re-adds missing seed rows on every start, bypassing the limit, so deleted seed events come back after a restart. The migration gives existing stub rows the Development account as owner (Development-only data).
 - **List order** (AC-09): the server sorts in SQL using the calendar date the client sends with the list request (the SPA sends its local date), falling back to the server's UTC date when none is sent. A client's date only reorders its own events.
@@ -295,7 +297,7 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 | Error handling | ProblemDetails: 400 validation keyed `name` / `venue` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
 | ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
 | Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
-| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. **Replaces §5's "last save wins" note on `UpdateEventDetails`, and contradicts PRD AC-08 and the PRD §1 "Last save wins" bullet** (§11). Delete is not version-checked. | project ADR-0004 |
+| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. **Contradicts PRD AC-08 and the PRD §1 "Last save wins" bullet** (§11). Delete is not version-checked. | project ADR-0004 |
 | Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
 | Logging / privacy | Event name and venue are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
 | Output encoding | Name and venue are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
@@ -342,7 +344,7 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 **QG-3. Delete completeness** (AC-13, AC-15)
 - **When:** the owner deletes an event that other contexts hold data for.
 - **Then:** "other contexts' data for a deleted event gone within 1 min in ≥ 99.9% of deletes".
-- **How verify:** in this feature, a test that `DeleteEvent` publishes `EventDeleted` exactly once, after the commit, and never on a 404; each consumer's handler and its idempotency are tested in that consumer's feature. The "periodic check for data whose event no longer exists" starts with the outbox and the first production release (§4 choice 4, §11).
+- **How verify:** in this feature, a test that `DeleteEvent` publishes `EventDeleted` exactly once, after the commit, and never on a 404; each consumer's handler and its idempotency are tested in that consumer's feature. The "periodic check for data whose event no longer exists" needs an Events contract query (which of these event ids no longer exist), added together with the outbox before the first production release (§4 choice 4, §11).
 
 **QG-4. Server latency**
 - **When:** an owner creates, edits or deletes an event; or opens the event list or hub as an owner with up to 50 events.
@@ -366,7 +368,7 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 | No authentication outside Development: without the JWT scheme there are no real owners and no privacy (architecture map § Constraints) | High | Release to Development only (§2); the `/api/events` group requires an authenticated caller, so it refuses rather than answers when no scheme exists; JWT sign-in arrives with Accounts (project ADR-0005) | Mykhailo Smereka |
 | PRD AC-08 and the PRD §1 "Last save wins" bullet contradict §8 (`xmin` → 409 on a stale save) | High | PRD owner rewrites AC-08 (the second save is refused as stale and nothing is saved) and the §1 bullet before `/sdlc:complete-sequence-diagrams`; until then downstream stages follow §8, not the PRD text | Mykhailo Smereka |
 | Any account can read any event's attendee list: `GetAttendees` does not ask `IEventAccess` yet (PRD §6.1 known gap) | High | Accepted for this feature (PRD scoping); the Attendees feature adopts the verdict (AC-22); the Development-only release limits exposure | Mykhailo Smereka |
-| `EventDeleted` lost when the Server stops with it in the channel, or when a handler fails (no retry) | Medium | Accepted while nothing runs in production (§4 choice 4); the PostgreSQL outbox (project ADR-0003) is a release gate before the first production deploy | Mykhailo Smereka |
+| `EventDeleted` lost when the Server stops with it in the channel, or when a handler fails (no retry) | Medium | Accepted while nothing runs in production (§4 choice 4); the PostgreSQL outbox (project ADR-0003) is a release gate before the first production deploy; the orphan-check contract query (accepted debt below) ships with it | Mykhailo Smereka |
 | No `EventDeleted` handler in Attendees: deleting an event leaves its attendee rows (architecture map: orphaned attendees) | Medium | The Attendees feature adds an idempotent handler; AC-15 is met for attendees only then | Mykhailo Smereka |
 | One Server instance assumed: the integration-event channel and the edit rate limiter live in process memory | Low | Outbox and a shared rate-limit store before running more than one instance (§7) | Mykhailo Smereka |
 | PRD production measurements (periodic over-limit / duplicate-name count, periodic orphan check) cannot run before production | Low | Added with the first production release (§10 QG-2, QG-3) | Mykhailo Smereka |
@@ -375,6 +377,7 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 
 **Accepted debt (acceptable in v1, plan to fix later):**
 - The event limit is a hard-coded 1 inside Events; replace `FixedEventLimit` with a read from `Subscriptions.Contracts` when Subscriptions exists ([ADR-0010](adr/0010-fixed-event-limit-in-events-under-advisory-lock.md)).
+- No way yet to run the PRD §6 "periodic check for data whose event no longer exists": other contexts cannot read the `events` schema (ADR-0004), so an Events contract query (which of these event ids no longer exist) is added together with the outbox before the first production release (§10 QG-3).
 - Fixed-window edit limit allows a burst at a window boundary, and edits refused for validation still use a permit ([ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md)).
 - No `Status` column until the archive feature; `EventAccessResult.ReadOnly` is defined but never returned until then.
 - The typed-name delete confirmation exists only in the SPA; a mobile client must build the same dialog.

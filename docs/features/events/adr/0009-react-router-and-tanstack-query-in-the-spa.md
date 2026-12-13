@@ -29,7 +29,6 @@ The SPA (`src/frontend/apps/web`) is one placeholder page with no router and no 
 
 1. **React Router + plain per-feature `fetch` wrappers** — declarative routes in `App.tsx`; each screen loads on open with `useEffect` + `AbortController`; no cache; a cache library deferred to Seating Plans.
 2. **React Router + TanStack Query** — same routes; server data read and written through TanStack Query (cached responses, request de-duplication, refetch after a change through cache invalidation).
-3. **TanStack Router + TanStack Query** — type-checked route and search params instead of React Router; against the router named in `frontend.md`.
 
 ## Decision outcome
 
@@ -48,9 +47,6 @@ The SPA (`src/frontend/apps/web`) is one placeholder page with no router and no 
 **Negative**
 - Two new runtime dependencies (check licenses with `node tools/check-licenses.mjs`; both MIT at the time of writing) add to the bundle that the 2 s time-to-interactive target has to absorb.
 - `.claude/rules/frontend.md` must be updated: data loading goes through TanStack Query hooks over the `api.ts` wrappers, and component tests wrap the tree in a fresh `QueryClient` (retries off).
-
-**Neutral**
-- Moving to TanStack Router later changes only route declarations, not data loading.
 
 ## Links
 
