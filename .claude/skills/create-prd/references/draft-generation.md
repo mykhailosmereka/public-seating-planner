@@ -1,4 +1,4 @@
-# Draft generation — per-section contract for write-prd Protocol step 6
+# Draft generation — per-section contract for create-prd Protocol step 6
 
 The authoritative format for each section is the `<!-- Skill instruction: ... -->` comment in [`../templates/PRD-template.md`](../templates/PRD-template.md). This file is the operational glue: where content comes from and what is forbidden.
 

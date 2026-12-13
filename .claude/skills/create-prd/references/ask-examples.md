@@ -1,4 +1,4 @@
-# `AskUserQuestion` examples — explanatory pattern for write-prd
+# `AskUserQuestion` examples — explanatory pattern for create-prd
 
 How step 7 (Socratic batch loop) and step 8 (critic resolution) phrase questions and options. The contract from [socratic-loop.md](./socratic-loop.md) and [critic.md](./critic.md) is normative; this file shows the **shape** of the dialogue so options *describe what the skill will do*, not just *what they're labelled*.
 

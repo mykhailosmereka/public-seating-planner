@@ -1,19 +1,19 @@
 ---
-name: write-prd
+name: create-prd
 model: opus
 effort: high
 agents: [critic]
 description: >
   Use to turn a raw feature idea into a reviewed PRD.md — a lightweight Socratic interview
   front (capture the idea, deep-dive the problem) merged with a full product spec (context,
-  goals, user stories, acceptance criteria, NFRs, KPIs). Triggers on "/sdlc:write-prd {slug}",
+  goals, user stories, acceptance criteria, NFRs, KPIs). Triggers on "/create-prd {slug}",
   "write PRD for {slug}", "draft PRD for {slug}", "PRD for {slug}", "write spec for {slug}",
   "product requirements for {slug}", "capture the requirements for {slug}", "capture the idea".
   Opens by setting the interview-depth dial (easy/medium/hard), drafts from templates/PRD-template.md,
-  validates each acceptance criterion Socratically, runs a clean-context critic (sdlc:critic),
+  validates each acceptance criterion Socratically, runs a clean-context critic (the critic agent),
   then writes docs/features/{slug}/PRD.md. Hard refuse if idea-brief.md or CONTEXT.md missing.
 triggers:
-  - /sdlc:write-prd
+  - /create-prd
   - "write PRD for"
   - "draft PRD for"
   - "PRD for"
@@ -22,7 +22,7 @@ triggers:
 stage: "03"
 ---
 
-# Skill: write-prd (SDLC stage 03 — PRD drafter)
+# Skill: create-prd (SDLC stage 03 — PRD drafter)
 
 Turns a one-line idea into a reviewed `PRD.md`: a lightweight interview captures and stress-tests the idea, then the skill drafts a product spec (context → goals → user stories → acceptance criteria → NFRs → KPIs), validates it Socratically, and runs a clean-context critic before writing. Less typing, more reviewing. This file is the spine; detail lives in `references/`.
 
@@ -40,7 +40,7 @@ PM + Tech Lead (co-authors). PM drives goals / non-goals / KPIs; Tech Lead drive
 **Hard required** (skill stops without them):
 
 - `<slug>` — kebab-case feature slug.
-- `docs/features/<slug>/idea-brief.md` — problem, RICE, Recommendation (§13), Out of scope (§6). Missing → «run `/sdlc:interview <slug>` first».
+- `docs/features/<slug>/idea-brief.md` — problem, RICE, Recommendation (§13), Out of scope (§6). Missing → «run `/feature-interview <slug>` first».
 - `docs/features/<slug>/CONTEXT.md` — canonical glossary (role names, domain terms). Missing → «run `/sdlc:fix-term <slug>` first». No silent fallback.
 
 **Optional**:
@@ -61,9 +61,9 @@ PM + Tech Lead (co-authors). PM drives goals / non-goals / KPIs; Tech Lead drive
 
 6. **Read the template + draft §1–§8.** Read [`./templates/PRD-template.md`](./templates/PRD-template.md) (its `<!-- Skill instruction: ... -->` comments are the per-section contract). Draft per [`./references/draft-generation.md`](./references/draft-generation.md): per-section sources, the **5 AC coverage types** (happy / error / authorization / domain invariant / cross-context), and the **stack-agnostic forbidden-token** rule for acceptance criteria. Ensure **every §4 user story has ≥1 AC in §5 at draft time** (the use-case floor applies before the Socratic walk begins).
 
-7. **Socratic validation.** Walk §4 US → §5 AC → §6 NFR → §7 KPI with the shared 4-state machine (per-decision question volume scales with the depth dial — at easy, the un-asked decisions land in the assumptions ledger for a batch veto). write-prd delta → [`./references/socratic-loop.md`](./references/socratic-loop.md): AC has a 5th option «Add another AC»; the §5 coverage gate enforces **two floors** after drops/OQ-migrations — (a) ≥1 AC of each of the 5 coverage types, and (b) **≥1 AC per retained §4 user story** (regenerate/add a replacement if a type *or* a user story is left empty). **Both are floors, not dials — enforced at every depth;** only the question volume scales. The (b) floor closes the §4→§5 link so the downstream `complete-sequence-diagrams` use-case coverage + `review-feature` trace can't be undermined by a user story that lost its only AC. Maintain the edits-log.
+7. **Socratic validation.** Walk §4 US → §5 AC → §6 NFR → §7 KPI with the shared 4-state machine (per-decision question volume scales with the depth dial — at easy, the un-asked decisions land in the assumptions ledger for a batch veto). create-prd delta → [`./references/socratic-loop.md`](./references/socratic-loop.md): AC has a 5th option «Add another AC»; the §5 coverage gate enforces **two floors** after drops/OQ-migrations — (a) ≥1 AC of each of the 5 coverage types, and (b) **≥1 AC per retained §4 user story** (regenerate/add a replacement if a type *or* a user story is left empty). **Both are floors, not dials — enforced at every depth;** only the question volume scales. The (b) floor closes the §4→§5 link so the downstream `complete-sequence-diagrams` use-case coverage + `review-feature` trace can't be undermined by a user story that lost its only AC. Maintain the edits-log.
 
-8. **Critic + write + commit.** Dispatch the [`critic`](../../agents/critic.md) agent — `subagent_type: "sdlc:critic"` (carries `model: opus` + `effort: high`, clean-isolated context per [`../_shared/agent-roster.md`](../_shared/agent-roster.md)) — with the write-prd delta in [`./references/critic.md`](./references/critic.md) (over [`../_shared/critic.md`](../_shared/critic.md)) — inline the draft + edits-log, it Reads `CONTEXT.md` + `idea-brief.md`. Resolve findings via `AskUserQuestion` (Accept revert / Accept amendment / Override-with-rationale → §1 ¶4 bullet). Run the forbidden-token regex scan as the F6 backstop. On pass, write `docs/features/<slug>/PRD.md` (glossary already reconciled in-flow per step 3) and propose commit `03: PRD for <slug>`. **Register on the roadmap:** add/promote this feature to **Now** in `docs/roadmap.md` (via `/sdlc:roadmap`) — an outcome one-liner + a link to this feature folder + status; if it existed as a Next candidate, move it up. (If there's no roadmap yet, skip — it's optional.) Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* + *Review* (`PRD.md`, `.size`) + *Run next* (`/clear`, then `/sdlc:clarify-prd <slug>`). (If `sdlc:critic` is unavailable, fall back to a `general-purpose` Agent with the same delta.)
+8. **Critic + write + commit.** Dispatch the `critic` agent (`.claude/agents/critic.md`) — `subagent_type: "critic"` (carries `model: opus` + `effort: high`, clean-isolated context per [`../_shared/agent-roster.md`](../_shared/agent-roster.md)) — with the create-prd delta in [`./references/critic.md`](./references/critic.md) (over [`../_shared/critic.md`](../_shared/critic.md)) — inline the draft + edits-log, it Reads `CONTEXT.md` + `idea-brief.md`. Resolve findings via `AskUserQuestion` (Accept revert / Accept amendment / Override-with-rationale → §1 ¶4 bullet). Run the forbidden-token regex scan as the F6 backstop. On pass, write `docs/features/<slug>/PRD.md` (glossary already reconciled in-flow per step 3) and propose commit `03: PRD for <slug>`. **Register on the roadmap:** add/promote this feature to **Now** in `docs/roadmap.md` (via `/sdlc:roadmap`) — an outcome one-liner + a link to this feature folder + status; if it existed as a Next candidate, move it up. (If there's no roadmap yet, skip — it's optional.) Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* + *Review* (`PRD.md`, `.size`) + *Run next* (`/clear`, then `/sdlc:clarify-prd <slug>`). (If `critic` is unavailable, fall back to `sdlc:critic`, then to a `general-purpose` Agent with the same delta.)
 
 ## Definition of Done
 
@@ -72,23 +72,23 @@ PM + Tech Lead (co-authors). PM drives goals / non-goals / KPIs; Tech Lead drive
 - §5 holds ≥1 AC of each of the 5 coverage types after drops/OQ-migrations, **every §4 user story has ≥1 AC** (the use-case floor — no retained US left with zero ACs), and **0 forbidden tokens** (HTTP verbs / URL paths / status-code numerics / `module.error_name` strings / JSON fragments / SQL constructs).
 - §4 roles match the `CONTEXT.md` glossary exactly (no invented `user`/`admin`).
 - §8 Open Questions each carry owner + due (no lone «TBD»).
-- Edits-log maintained; critic (`sdlc:critic`) ran on the post-Socratic draft; every finding resolved or overridden.
+- Edits-log maintained; critic (`critic`) ran on the post-Socratic draft; every finding resolved or overridden.
 
 ## Anti-patterns
 
 - **Skipping the interview front** and reconstructing the idea from the model's guess. Capture + deep-dive must actually fire `AskUserQuestion`.
 - **Naming concrete technologies in §1–§3** (a specific datastore, broker, framework, or library). The PRD is WHAT + WHY; technology choices belong to `architecture-design`.
 - **Implementation leak in AC** — HTTP/status/error-code/SQL detail. That mapping lives in `api-forge` and `decide-adr`.
-- **Dispatching `general-purpose` instead of `sdlc:critic`** without first checking availability. The namespaced critic carries the correct model/effort and clean context; fall back only on confirmed unavailability.
-- **Treating brainstorm or initiatives artifacts as PRD inputs.** PRD draws only from CONTEXT + idea-brief (required) plus user-selected additional channels.
+- **Dispatching `general-purpose` instead of `critic`** without first checking availability. The critic agent carries the correct model/effort and clean context; fall back only on confirmed unavailability.
+- **Using inputs other than CONTEXT.md, idea-brief.md and the channels picked in step 4.** The PRD draws only from those.
 - **Inventing role names or domain terms** not in CONTEXT glossary. The glossary is canonical; the PRD never introduces new role names.
 
 ## References & template
 
 - [`../_shared/interview-depth.md`](../_shared/interview-depth.md) — the easy/medium/hard dial set in step 1 (question volume, autonomy).
 - [`./references/draft-generation.md`](./references/draft-generation.md) — per-section sources, 5 AC coverage types, stack-agnostic forbidden tokens.
-- [`./references/socratic-loop.md`](./references/socratic-loop.md) — write-prd's delta over the shared Socratic loop (sections walked, use-case floor, decision-types).
-- [`./references/critic.md`](./references/critic.md) — write-prd's delta over the shared critic (F5 structural floor + F6 forbidden-token specialization).
+- [`./references/socratic-loop.md`](./references/socratic-loop.md) — create-prd's delta over the shared Socratic loop (sections walked, use-case floor, decision-types).
+- [`./references/critic.md`](./references/critic.md) — create-prd's delta over the shared critic (F5 structural floor + F6 forbidden-token specialization).
 - [`./references/ask-examples.md`](./references/ask-examples.md) — explanatory `AskUserQuestion` shape for US / AC / NFR / KPI + critic-finding examples (junior-friendly plain English).
 - [`./references/checklist.md`](./references/checklist.md) — Definition of Done + full anti-patterns.
 - [`./templates/PRD-template.md`](./templates/PRD-template.md) — output scaffold; inline `<!-- Skill instruction: ... -->` comments are the per-section generation contract.

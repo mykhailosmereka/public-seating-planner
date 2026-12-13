@@ -1,6 +1,6 @@
-# write-prd — delta over the shared Socratic loop
+# create-prd — delta over the shared Socratic loop
 
-Read [`../../_shared/socratic-loop.md`](../../_shared/socratic-loop.md) for the canonical 4-state machine, edits-log, and disk-write discipline. write-prd supplies only the deltas below.
+Read [`../../_shared/socratic-loop.md`](../../_shared/socratic-loop.md) for the canonical 4-state machine, edits-log, and disk-write discipline. create-prd supplies only the deltas below.
 
 ## Sections walked (in order)
 
@@ -29,7 +29,7 @@ After every §5 resolution, re-check **both** floors below (OQ-migrated AC do NO
 ```
 Owner + due are **mandatory** — skill issues a follow-up `AskUserQuestion` immediately after the user picks `Save-as-OQ` to capture both. Missing either downgrades to `Drop` with an explicit warning.
 
-## Edits-log schema (write-prd specifics)
+## Edits-log schema (create-prd specifics)
 
 ```
 {item_id:    "US-06" | "AC-04" | "NFR-row-2" | "KPI-01",

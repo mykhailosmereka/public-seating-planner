@@ -1,6 +1,6 @@
-# write-prd — delta over the shared critic
+# create-prd — delta over the shared critic
 
-Read [`../../_shared/critic.md`](../../_shared/critic.md) for the canonical dispatch and F1–F6 skeleton. write-prd supplies only the deltas below; the skill fills the placeholders and dispatches one clean-context `Agent` via `subagent_type: "sdlc:critic"`.
+Read [`../../_shared/critic.md`](../../_shared/critic.md) for the canonical dispatch and F1–F6 skeleton. create-prd supplies only the deltas below; the skill fills the placeholders and dispatches one clean-context `Agent` via `subagent_type: "critic"`.
 
 ## Placeholders
 
@@ -14,7 +14,7 @@ Read [`../../_shared/critic.md`](../../_shared/critic.md) for the canonical disp
 
 ## Dispatch
 
-Single `Agent` call, `subagent_type: "sdlc:critic"`, **clean context** — the critic did not see the Socratic conversation. If `sdlc:critic` is unavailable at runtime, fall back to `general-purpose` with the same prompt body.
+Single `Agent` call, `subagent_type: "critic"`, **clean context** — the critic did not see the Socratic conversation. If `critic` is unavailable at runtime, fall back to `sdlc:critic`, then to `general-purpose`, with the same prompt body.
 
 Inline into the prompt: the full post-Socratic in-memory PRD draft + the step-7 edits-log + the upstream file paths (not bodies). The critic re-reads the upstream files itself in clean context — no paraphrase poisoning.
 
@@ -30,7 +30,7 @@ After applying all `drop`-s and `save_as_oq`-migrations:
 
 ## F6 specialization — forbidden-token leak (the load-bearing check)
 
-This is write-prd's primary F6. Scan §5 AC text for the forbidden tokens in [`draft-generation.md`](./draft-generation.md) (HTTP verbs, URL paths, status numerics, `module.error_name` strings, JSON fragments, SQL/driver constructs). **List every hit**, one bullet per AC line:
+This is create-prd's primary F6. Scan §5 AC text for the forbidden tokens in [`draft-generation.md`](./draft-generation.md) (HTTP verbs, URL paths, status numerics, `module.error_name` strings, JSON fragments, SQL/driver constructs). **List every hit**, one bullet per AC line:
 
 ```
 - **[F6] AC-NN contains forbidden tokens** — line: "<verbatim snippet>"; hits: <token1>, <token2>; suggested: rewrite into business form (actor-observable outcome) OR move the HTTP/error/schema detail to `api-forge` or `decide-adr`.

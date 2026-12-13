@@ -13,8 +13,7 @@ ticket: "<TBD>"
 <!-- Skill instruction: one-line links to inputs used.
 > **Inputs (required):** [idea-brief](./idea-brief.md) · [CONTEXT](./CONTEXT.md)
 > **Reference module:** `internal/modules/<name>` — code patterns used (error codes, authz, status transitions). If --reference not passed or user declined — write «N/A — green-field mode».
-> **External context channels used:** list selected channels from step-4 AskUserQuestion: «MCP-Atlassian: Confluence page "X", Jira ticket Y-123», «Project docs: docs/architecture/auth.md», «architecture-map: docs/architecture-map.md», or «None — only CONTEXT + idea-brief».
-Do not mention brainstorm or initiatives artifacts — they are not PRD inputs. -->
+> **External context channels used:** list selected channels from step-4 AskUserQuestion: «MCP-Atlassian: Confluence page "X", Jira ticket Y-123», «Project docs: docs/architecture/auth.md», «architecture-map: docs/architecture-map.md», or «None — only CONTEXT + idea-brief». -->
 
 ## 1. Context
 
@@ -38,7 +37,7 @@ Example:
 ## 3. Non-goals
 
 <!-- Skill instruction: 3-4 explicit non-goals, each one sentence + a reason.
-Source: idea-brief §6 Out of scope. No references to parked initiatives — source only idea-brief §6.
+Source: idea-brief §6 Out of scope only.
 
 Example:
 - Deleting a published article — deferred to v2 via archiving, because it cannot be safely deleted with active downstream links.

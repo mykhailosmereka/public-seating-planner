@@ -1,6 +1,6 @@
-# Critic Sub-Agent Prompt — Protocol step 8 of write-prd
+# Critic Sub-Agent Prompt — Protocol step 8 of create-prd
 
-This file holds the canonical prompt body for the post-Socratic critic. The skill (`SKILL.md` Protocol §8) reads this file, then dispatches a single `Agent` call (`subagent_type: "sdlc:critic"`, `model: opus`, `effort: high`) with **clean context**. The critic has not seen the Socratic conversation — it sees only the inputs the skill inlines into the prompt + the upstream files it re-reads itself.
+This file holds the canonical prompt body for the post-Socratic critic. The skill (`SKILL.md` Protocol §8) reads this file, then dispatches a single `Agent` call (`subagent_type: "critic"`, `model: opus`, `effort: high`) with **clean context**. The critic has not seen the Socratic conversation — it sees only the inputs the skill inlines into the prompt + the upstream files it re-reads itself.
 
 The critic exists to catch cross-section drift caused by user edits during §7 Socratic loop (which a per-item loop cannot see) and AC implementation-leaks introduced during draft. See [`critic.md`](./critic.md) for the dispatch contract, resolution loop, and failure modes.
 
@@ -8,7 +8,7 @@ The critic exists to catch cross-section drift caused by user edits during §7 S
 
 1. Read this file's content verbatim.
 2. Replace the three `{{...}}` placeholders below with the live inputs.
-3. Pass the result as the agent prompt to `subagent_type: "sdlc:critic"` (fallback: `general-purpose`).
+3. Pass the result as the agent prompt to `subagent_type: "critic"` (fallback: `sdlc:critic`, then `general-purpose`).
 
 The critic must Read `CONTEXT.md` and `idea-brief.md` itself in clean context — the skill does NOT paste their bodies into the prompt (paraphrase poisoning).
 
