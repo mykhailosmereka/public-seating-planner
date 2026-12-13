@@ -3,6 +3,7 @@ name: create-prd
 model: opus
 effort: high
 agents: [critic]
+allowed-tools: Bash(git add:*), Bash(git commit:*)
 description: >
   Use to turn a raw feature idea into a reviewed PRD.md — a lightweight Socratic interview
   front (capture the idea, deep-dive the problem) merged with a full product spec (context,
