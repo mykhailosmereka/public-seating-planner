@@ -52,6 +52,7 @@
 - Frontend (`src/frontend`, pnpm via `packageManager`; root scripts run every package through Turborepo): `pnpm install`, `pnpm test` (Vitest + React Testing Library, jsdom), `pnpm lint`, `pnpm typecheck` (`tsc -b`), `pnpm build` (`tsc -b && vite build`), and Prettier: `pnpm format` (write) / `pnpm format:check` (`.prettierrc`: width 80, double quotes, no semicolons, LF, `prettier-plugin-tailwindcss`). Run one package with `pnpm --filter web <script>`.
 
 ## Git
-- Never commit or push without explicit approval.
+- Never push without explicit approval.
+- Never commit without explicit approval, except the commits an SDLC skill makes on a feature branch while it runs (e.g. `/create-prd` commits each PRD section). Invoking the skill is the approval; such skills never commit on `main` or `release/*`.
 - No direct commits to `main` or `release/*`; use a branch and PR. Branch names: `feature/{short-description}`, `bugfix/{short-description}`, `hotfix/{description}`, `release/{version}`, `chore/{description}` (non-code task, e.g. `chore/update-dependencies`).
 - `hotfix/*` branches target `main`.
