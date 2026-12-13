@@ -20,29 +20,28 @@ target_surfaces: []  # filled in §4 — subset of: backend-service | web-fronte
 
 ## 1. Introduction and goals
 
-<!-- 🎯 Навіщо: стабільна памʼять про «що + три головні якості + хто зацікавлений».     -->
-<!--           Через рік ніхто не згадає на словах, ЯКІ ТРИ ЯКОСТІ для системи критичні. -->
-<!-- 📋 Що писати: 1 абзац intent + 3 рядки топ-3 якості + таблиця stakeholders.        -->
-<!-- 📌 Приклад: «QG-1: швидкість редагування блоку p95 ≤500 мс»                         -->
-
-**Intent.** <One paragraph from PRD §Goals — what we're building and for whom.>
+**Intent.** Turn the Events stub (id and name only) into a real, private parent for every other context. An **account** creates an event by giving only its name and becomes its **owner**; the date and venue are added once known. The owner sees their event list and each **event hub**, edits and deletes events, and is told about the **event limit** before trying to go over it. Events answers the other contexts' "may this account see or change this event" question (project [ADR-0007](../../adr/0007-event-access-verdict.md)) and announces every deletion so they remove their data. Built inside the existing Events module and the existing SPA; no new deployable (PRD §1, §2; committed approach: Name-First, Fill-In-Later).
 
 **Top-3 quality goals (1-liners; full scenarios in §10):**
 
-1. <e.g. "Availability under partial failure of downstream module">
-2. <e.g. "Performance for EM dashboard under team-scale growth">
-3. <e.g. "Recoverability of checkpoints with <30 min RTO">
+1. **Privacy of owned events** — an event that isn't yours, or was deleted, looks exactly like one that never existed, in Events' own slices and in the verdict other contexts get.
+2. **Integrity under concurrency** — 0 accounts over the event limit and 0 owners with two events of the same name, even when requests race.
+3. **Delete completeness** — other contexts' data for a deleted event is gone within 1 min in ≥ 99.9% of deletes.
+
+Latency, time to interactive and accessibility (PRD §6) are further scenarios in §10, not deciding goals.
 
 **Stakeholders.**
 
 | Role | Interest | Sign-off owner? |
 |---|---|---|
-| <e.g. IC> | <feature usage> | No |
-| <e.g. EM> | <dashboard reads> | No |
-| <e.g. Tech Lead> | <SAD approval> | Yes |
+| account | Creates an event by name and lands where it can act (US-01, US-06, US-07) | No |
+| owner | Edits, lists, opens and deletes its events; nobody else sees them (US-02–US-05, US-08) | No |
+| Attendees, Seating Plans, Seating Assistant contexts | Consume the access verdict and `EventDeleted`; remove their data for a deleted event (AC-15, AC-22) | No |
+| Security Lead | New ownership boundary and first personal data in Events (PRD §6.1: review required) | Yes (security review) |
+| Tech Lead | SAD approval | Yes |
+| PM (Mykhailo Smereka) | PRD owner; §10 quality goals, §11 risk severities | No |
 
-<!-- Decision overrides (¶4) — populated by the Step-7 critic resolution loop, empty otherwise.       -->
-<!-- Each: «Decision override: <headline> — rationale: <reason>» so downstream skills see the choice.  -->
+<!-- Decision overrides (¶4) — filled by the Step-7 critic resolution loop; empty otherwise. -->
 
 ## 2. Constraints
 
