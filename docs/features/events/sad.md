@@ -383,14 +383,23 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 
 ## 12. Glossary
 
-<!-- 🎯 Навіщо: ⭐ СЛОВНИК ДОМЕНУ, який припиняє суперечки через рік («checkpoint —      -->
-<!--           weekly чи biweekly? Quarter — календарний чи фіскальний?»).                -->
-<!-- 📋 Що писати: таблиця термін / значення. Бізнес-терміни + технічні вперемішку.       -->
-<!--           Один термін може мати дві мови у заголовку: «Goal (Обʼєктив)».              -->
-<!-- 📌 Приклад: «Lesson | урок усередині курсу, що складається з блоків (text, video)». -->
+Domain terms are canonical in [`CONTEXT.md`](CONTEXT.md) § Glossary (one-line summaries here; CONTEXT wins on any difference). Technical terms below are this SAD's.
 
 | Term | Meaning |
 |---|---|
-| <e.g. Goal> | <quarterly intent in statement form> |
-| <e.g. KR> | <Key Result — measurable target linked to a Goal> |
-| <e.g. Checkpoint> | <bi-weekly progress update on a KR> |
+| account | One signed-in person's identity, which owns its events and whose tier sets the event limit. Not an owner in general, not an attendee. |
+| owner | The account that created an event and the only account that can see or change it; for any other account the event does not exist. |
+| event | An occasion one account owns and plans seating for, with a name and, once known, one calendar date and a venue. Not an integration event. |
+| event hub | The owner's home screen for one event: name, date, venue and entry points for attendees and seating plans (coming soon). Holds no data of its own. |
+| event limit | The most events one account may own at the same time (1 on the Free tier); deleting an event frees its place. |
+| delete | Removing an event for good with everything planned for it in other contexts; no undo. Not archive. |
+| archive | (Not in this feature) moving an event to a final read-only state; still counts toward the limit. |
+| access verdict | Events' answer to "may this account read or change this event": `Allowed`, `NotFound` or `ReadOnly` (`IEventAccess`, project ADR-0007). `NotFound` covers not-yours, deleted and never-existed alike. |
+| integration event | A record that something happened, published by one module for others (`EventDeleted`, `EventLimitReached`); carries ids only. |
+| advisory lock | A PostgreSQL lock on a number (here the owner's id hashed), held until the transaction ends; serialises one owner's creates (ADR-0010). |
+| outbox | The planned table that stores integration events in the same transaction as the change, so none is lost (project ADR-0003); a release gate here. |
+| `xmin` | PostgreSQL's row version, used by EF Core as the concurrency token; a save based on an older version is refused with 409 (§8). |
+| fixed window | A rate-limit window that counts requests per whole minute and then resets (ADR-0011). |
+| Development account | The fixed account (`DevelopmentAccount.Id`) that the Development-only scheme signs every request in as (project ADR-0005). |
+
+Not yet in `CONTEXT.md`: **access verdict** (a domain-facing term other contexts will use). Candidate for `/sdlc:fix-term access verdict`.
