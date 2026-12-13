@@ -31,18 +31,18 @@ If a question reads like a config dump or a spec excerpt, it's wrong. Write it a
 
 ## The four mandatory elements of a `description`
 
-1. **What technically happens** — concrete names: tables / endpoints / files / ADR numbers. Not «modify the API» but «add field `is_active BOOLEAN` to table `members` and a new route in the module's handler».
+1. **What technically happens** — concrete names: tables / endpoints / files / ADR numbers. Not «modify the API» but «add column `is_archived boolean` to table `events.events` and a new endpoint in the Events module».
 2. **What you gain / what you lose** — the trade-off in plain words, **every technical term glossed**:
    - not «backfill migration» → «a script that walks every existing row and fills the new field; while it runs the rows are read-locked for writes»
    - not «cursor pagination» → «the client sends the last id it saw so the next page starts after it; avoids `OFFSET`, which slows down on large pages»
    - not «GIN index» → «a special index type that lets you search inside JSON columns, but takes 3–5× more space and writes slower»
 3. **The skill's next mechanical step** — «I spawn ADR-NNNN titled X, add a row to the §9 ADR table, the schema is locked for the data-model stage».
-4. **Hidden trade-off** — if there's a condition under which the choice breaks («only works if Redis is already in your stack», «in 6 months you'll need downtime for a backfill», «existing users have to re-login»), state it **right in the description**, not in a follow-up. A junior won't see that trigger on their own.
+4. **Hidden trade-off** — if there's a condition under which the choice breaks («only works while one owner edits a seating plan at a time», «in 6 months you'll need downtime for a backfill», «existing users have to re-login»), state it **right in the description**, not in a follow-up. A junior won't see that trigger on their own.
 
 ## Language
 
 - **Plain English throughout** — labels + descriptions. Technical identifiers stay in their original form (ADR, JSONB, JWT, UUID, FK, OpenAPI) — they are names. The *actions* are plain words («Accept», «Edit», «Move to §11 OQ», «Delete»).
-- Glossary roles and domain-invariant **names** (natural-language phrases like «no published lessons») are allowed — they are business terms.
+- Glossary roles and domain-invariant **names** (natural-language phrases like «one seat per attendee») are allowed — they are business terms.
 
 ## Forbidden
 
@@ -59,8 +59,8 @@ If a question reads like a config dump or a spec excerpt, it's wrong. Write it a
   description: "Apply decision."
 
 # DO — action-form label, description names the concrete step + glossed trade-off
-- label: "Accept the JSONB column (→ spawn ADR-0002)"
-  description: "One `body` column of type jsonb stores the whole array of blocks as JSON. PROS: a lesson is edited with one UPDATE; a new block type needs no schema migration. CONS: block validation moves to the app layer (the DB doesn't know the types); searching inside body needs a GIN index (a special Postgres index for searching inside JSON — 3–5× more space, slower writes). NEXT STEP: I spawn ADR-0002 with the 3 options considered, add a row to §9, and the schema is fixed for the data-model stage."
+- label: "Accept the JSONB layout column (→ spawn ADR-0009)"
+  description: "One `layout` column of type jsonb on the seating plan stores all its tables and seats as JSON. PROS: a plan is saved with one UPDATE; a new table shape needs no schema migration. CONS: layout validation moves to the app layer (the DB doesn't know the shapes); searching inside layout needs a GIN index (a special Postgres index for searching inside JSON — 3–5× more space, slower writes). NEXT STEP: I spawn ADR-0009 with the 3 options considered, add a row to §9, and the schema is fixed for the data-model stage."
 ```
 
 ## The 4-state actions, phrased this way (canonical set)
@@ -109,4 +109,4 @@ The dry version is unanswerable without knowing what RICE is; the explanatory ve
 
 ## Why
 
-The user is a PM, methodist, or junior dev opening the repo for the first time. Terse questions give them neither the substance of the decision nor the difference between options; dry, term-dense questions are the most common failure, which is why this file leads with the "never ask dryly / gloss every term" rule above.
+The user is a PM or junior dev opening the repo for the first time. Terse questions give them neither the substance of the decision nor the difference between options; dry, term-dense questions are the most common failure, which is why this file leads with the "never ask dryly / gloss every term" rule above.

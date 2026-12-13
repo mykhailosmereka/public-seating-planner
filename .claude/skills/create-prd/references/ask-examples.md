@@ -15,7 +15,7 @@ All four item-types (US / AC / NFR / KPI) share the same 4-state machine. AC has
 
 ```
 Question:
-  US-03 (As an editor, I want to publish an article, so that readers can access it).
+  US-03 (As an owner, I want to share a seating plan, so that attendees can find their seat).
   Is this story right as written, needs a tweak, should be deferred, or dropped?
 
 Options:
@@ -48,10 +48,10 @@ The skill first renders the full proposed AC list (7a), then issues one question
 
 ```
 Question:
-  AC-04 (US-03, domain invariant) — Given an editor owns a draft article with no
-  sections, When the editor attempts to publish the article, Then the system
-  blocks the publication and tells the editor that at least one section must
-  exist first.
+  AC-04 (US-03, domain invariant) — Given an owner has a seating plan with no
+  tables, When the owner attempts to share the seating plan, Then the system
+  blocks the sharing and tells the owner that the plan needs at least one
+  table first.
   Is this criterion right as written, needs a tweak, should be deferred, or
   dropped? You can also request one more AC for this US.
 
@@ -72,8 +72,8 @@ Options:
 
 ```
 Question:
-  NFR row — Latency p95 for publishing an article: target ≤ 250 ms, measured via
-  the `articles.publish` endpoint metric.
+  NFR row — Latency p95 for sharing a seating plan: target ≤ 250 ms, measured via
+  the `seating_plans.share` endpoint metric.
   Is this row right as written, needs a tweak, should be deferred, or dropped?
 
 Options:
@@ -91,8 +91,8 @@ Options:
 
 ```
 Question:
-  KPI — Adoption rate of article publishing: baseline 0, target ≥ 25% of active
-  editors within 30 days.
+  KPI — Adoption rate of seating-plan sharing: baseline 0, target ≥ 25% of active
+  owners within 30 days.
   Is this KPI right as written, needs a tweak, should be deferred, or dropped?
 
 Options:
@@ -110,34 +110,34 @@ Options:
 
 ```
 Question:
-  [F1] Approach C drift after US-06 reject — §1 Context ¶3 still cites
-  «Approach C: Progressive Async Learning + Social Completion», but US-06
-  (peer completion) was dropped during Socratic.
-  idea-brief §13 names Approach C as the Recommendation.
-  Suggested: amend §1 ¶3 to drop the social-completion claim, OR add US-06 back.
+  [F1] Approach B drift after US-06 reject — §1 Context ¶3 still cites
+  «Approach B: AI seating suggestions with manual fine-tuning», but US-06
+  (ask for an AI suggestion) was dropped during Socratic.
+  idea-brief §13 names Approach B as the Recommendation.
+  Suggested: amend §1 ¶3 to drop the AI-suggestion claim, OR add US-06 back.
   How do you want to resolve it?
 
 Options:
   - label: "Accept revert"
-    description: "Skill applies the critic's suggested amendment verbatim — §1 ¶3 rewritten to drop social-completion. US-06 stays dropped."
+    description: "Skill applies the critic's suggested amendment verbatim — §1 ¶3 rewritten to drop the AI suggestions. US-06 stays dropped."
   - label: "Accept amendment (different wording)"
     description: "You type the alternative wording for §1 ¶3; skill applies your wording, US-06 stays dropped."
   - label: "Override"
-    description: "Skill keeps §1 ¶3 unchanged and emits a bullet in §1 ¶4: «Approach C drift after US-06 drop — overridden by author, rationale: <your reason>», so downstream skills see the deliberate choice. You provide the rationale next."
+    description: "Skill keeps §1 ¶3 unchanged and emits a bullet in §1 ¶4: «Approach B drift after US-06 drop — overridden by author, rationale: <your reason>», so downstream skills see the deliberate choice. You provide the rationale next."
 ```
 
 ```
 Question:
-  [F6] AC-02 contains forbidden tokens — line: «When editor calls POST
-  /articles/{id}/publish, Then API returns 409 with code article.no_sections».
-  Hits: `POST`, `/articles/{id}/publish`, `409`, `article.no_sections`.
+  [F6] AC-02 contains forbidden tokens — line: «When owner calls POST
+  /seating-plans/{id}/share, Then API returns 409 with code seating_plan.no_tables».
+  Hits: `POST`, `/seating-plans/{id}/share`, `409`, `seating_plan.no_tables`.
   Suggested: rewrite into business form (actor-observable outcome) — the
   HTTP/error/schema detail moves to stage 09 `sdlc:api-forge`.
   How do you want to resolve it?
 
 Options:
   - label: "Rewrite into business form"
-    description: "Skill rewrites AC-02 as «When the editor attempts to publish the article, Then the system blocks the publication and names the missing-sections invariant», then asks once more on the new wording (last call)."
+    description: "Skill rewrites AC-02 as «When the owner attempts to share the seating plan, Then the system blocks the sharing and names the at-least-one-table invariant», then asks once more on the new wording (last call)."
   - label: "Override"
     description: "Skill keeps AC-02 unchanged and emits a bullet in §1 ¶4: «AC-02 implementation-leak — overridden by author, rationale: <your reason>». Use this only for a quoted glossary term; technical mapping belongs in stage 09."
 ```
@@ -179,10 +179,10 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
 3. **Option `description` — 3-5 sentences** with three required parts:
    - **What happens in the PRD, concretely**: which line changes, which later items are affected (renumbering, AC tags reassigned, a KPI without an owner downgraded)
    - **What the option really means**, in plain words without jargon:
-     - Not «GWT form» → «the Given/When/Then format: «Given: the user is signed in; When: they press Submit; Then: 201 is returned and the resource is in the DB»»
+     - Not «GWT form» → «the Given/When/Then format: «Given: the owner has a seating plan; When: they press Share; Then: they get a share link»»
      - Not «AC tagged with US-03 are reassigned or dropped» → «every AC that currently points at US-03 (you can see them in the `AC-NN | US: US-03 | ...` rows) either moves to another US or is deleted along with it — the skill will ask you about each one»
      - Not «cursor pagination» → «handing the client the last ID it has seen»
-     - Not «idempotent operation» → «the same action can be run several times with the same result — publishing an already-published course again does not change the data»
+     - Not «idempotent operation» → «the same action can be run several times with the same result — sharing an already-shared seating plan again does not change the data»
    - **Hidden trade-off** — if the option has a consequence a PM or junior might not see (e.g. «Drop on US-03 deletes 4 more AC; all of them belong to the core flow»), say it **directly in the description**
 
 ### Forbidden
@@ -203,7 +203,7 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
 
 ```
 - label: "Accept US-03 as is"
-  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (editor), the intent (publish article) and the outcome (readers access) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `US: US-03` tag in the AC table) stay valid. If the «editor» role in idea-brief §13 Recommendation turns out to be outdated, the Phase-8 critic raises it as strategic-vector drift."
+  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (owner), the intent (share a seating plan) and the outcome (attendees find their seat) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `US: US-03` tag in the AC table) stay valid. If the «owner» role in idea-brief §13 Recommendation turns out to be outdated, the Phase-8 critic raises it as strategic-vector drift."
 ```
 
 ### Why

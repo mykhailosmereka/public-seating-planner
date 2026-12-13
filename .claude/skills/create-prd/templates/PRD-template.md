@@ -12,8 +12,8 @@ ticket: "<TBD>"
 
 <!-- Skill instruction: one-line links to inputs used.
 > **Inputs (required):** [idea-brief](./idea-brief.md) · [CONTEXT](./CONTEXT.md)
-> **Reference module:** `internal/modules/<name>` — code patterns used (error codes, authz, status transitions). If --reference not passed or user declined — write «N/A — green-field mode».
-> **External context channels used:** list selected channels from step-4 AskUserQuestion: «MCP-Atlassian: Confluence page "X", Jira ticket Y-123», «Project docs: docs/architecture/auth.md», «architecture-map: docs/architecture-map.md», or «None — only CONTEXT + idea-brief». -->
+> **Reference module:** `src/SeatingPlanner.Modules.<Name>` — code patterns used (error codes, authz, status transitions). If --reference not passed or user declined — write «N/A — green-field mode».
+> **External context channels used:** list selected channels from step-4 AskUserQuestion: «Project docs: SPEC.md, docs/bc-map.md», «architecture-map: docs/architecture-map.md», or «None — only CONTEXT + idea-brief». -->
 
 ## 1. Context
 
@@ -21,7 +21,7 @@ ticket: "<TBD>"
 ¶1 What we're solving — the concrete problem from the interview (idea-brief §2 Problem), for whom (cite user segment from §3 Users).
 ¶2 Why now — the trigger from idea-brief (incident, contract, deadline, strategic shift).
 ¶3 The committed approach — 1-2 sentences, from idea-brief §13 Recommendation. For M+/L this is the recommendation from the ideation pass; for XS/S it is the obvious direction from the deep-dive.
-¶4 (optional) Traceability context — reference-module patterns or quoted sources (architecture-map §, MCP/doc quotes), AND the slot where critic `Override` resolutions emit «Decision override: <headline> — rationale: <reason>» bullets.
+¶4 (optional) Traceability context — reference-module patterns or quoted sources (architecture-map §, project-doc quotes), AND the slot where critic `Override` resolutions emit «Decision override: <headline> — rationale: <reason>» bullets.
 This section is WHAT + WHY, not HOW. Do NOT name a concrete datastore / broker / framework / library here — that belongs to architecture-design. -->
 
 ## 2. Goals
@@ -31,8 +31,8 @@ Each is a manifestation of the committed approach (§1 ¶3). Cite idea-brief §1
 No raw numbers here — numbers live in §7 KPIs. Here — strategic outcome.
 
 Example:
-- Editor publishes an article in one click, without manual checking whether sections are non-empty (validation on the backend).
-- Editor sees all drafts for their team in a single list. -->
+- Owner shares a seating plan in one click, without checking by hand that it has at least one table (the system checks it).
+- Owner sees all seating plans of an event in a single list. -->
 
 ## 3. Non-goals
 
@@ -40,8 +40,8 @@ Example:
 Source: idea-brief §6 Out of scope only.
 
 Example:
-- Deleting a published article — deferred to v2 via archiving, because it cannot be safely deleted with active downstream links.
-- Cross-team portability — out of scope, each team has isolated articles. -->
+- Deleting a shared seating plan — deferred to v2, because attendees may still have its share link open.
+- Sharing across accounts — out of scope, each account's events are private to their owner. -->
 
 ## 4. User stories
 
@@ -52,7 +52,7 @@ Example:
 **I want** <action>
 **So that** <observable benefit>
 
-Roles ONLY from the glossary (no invented `user`/`admin`). Title is 3-6 words describing the action, not the entity («Publish a course version», not «Course publishing»).
+Roles ONLY from the glossary (no invented `user`/`admin`). Title is 3-6 words describing the action, not the entity («Share a seating plan», not «Seating plan sharing»).
 Each US is covered by at least one AC in §5. -->
 
 ### US-01: <title>
@@ -80,14 +80,14 @@ AC = business-observable outcome from the actor's perspective. NOT how the syste
 
 FORBIDDEN in AC text (zero tolerance — critic F6 + pre-write regex):
 - HTTP verbs (GET/POST/PUT/PATCH/DELETE)
-- URL paths (/courses, /lessons/{id}, /api/v1/...)
+- URL paths (/events, /seating-plans/{id}, /api/v1/...)
 - status-code numerics in the body (200/201/400/401/403/404/409/5xx)
-- error-code strings matching `[a-z_]+\.[a-z_]+` (e.g. order.not_owner)
+- error-code strings matching `[a-z_]+\.[a-z_]+` (e.g. event.not_owner)
 - JSON fragments / payload bodies ({field: "value"})
 - SQL / DB constructs (UNIQUE, FK, raw INSERT/SELECT/UPDATE, constraint names, driver/ORM error types)
 The technical mapping for these lives in `api-forge` + `decide-adr`. Here: only what the actor observes.
 
-Allowed: glossary roles, domain-invariant NAMES as natural-language phrases («no published lessons», «unique sequence per course»), glossary domain objects.
+Allowed: glossary roles, domain-invariant NAMES as natural-language phrases («one seat per attendee», «a table holds at most its seats»), glossary domain objects.
 
 The 5 mandatory coverage types (at least 1 each):
 1. happy — actor does the main flow → system records the outcome and confirms.

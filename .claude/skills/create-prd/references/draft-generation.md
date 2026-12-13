@@ -7,11 +7,11 @@ The authoritative format for each section is the `<!-- Skill instruction: ... --
 1. **`CONTEXT.md` `## Glossary`** — canonical for role names + domain terms. If anything contradicts it, the glossary wins.
 2. **`idea-brief.md`** — sections §2 Problem, §3 Users, §6 Out of scope, §11 RICE, §13 Recommendation.
 3. **`docs/architecture-map.md`** (if present, from `map-architecture`) — informs §1 Context, §2 constraints, and §3 Non-goals (what the existing system already handles / structurally can't do). Do **not** leak map tech into §5 AC — AC stay business-observable.
-4. **Channel outputs from step 5** — reference-module patterns (entity types, error sentinels, status constants, authz checks), MCP-Atlassian quotes, project docs, RAG hits → §1 ¶4 traceability only.
+4. **Channel outputs from step 5** — reference-module patterns (entity types, error sentinels, status constants, authz checks) and project-doc quotes → §1 ¶4 traceability only.
 
 ## Per-section sources
 
-- **§1 Context** — 3-4 paragraphs. ¶1 from idea-brief §2 Problem. ¶2 from idea-brief «Why now» / triggers. ¶3 from idea-brief §13 Recommendation (cite directly — 1-2 sentences, the committed approach). ¶4 (optional) reference patterns + MCP/docs/RAG quotes as **traceability context** — and the slot where critic `Override` resolutions emit «Decision override: <headline> — rationale: <reason>» bullets. This section is WHAT + WHY, not HOW. Do NOT name a concrete datastore / broker / framework / library here — those belong to `architecture-design`.
+- **§1 Context** — 3-4 paragraphs. ¶1 from idea-brief §2 Problem. ¶2 from idea-brief «Why now» / triggers. ¶3 from idea-brief §13 Recommendation (cite directly — 1-2 sentences, the committed approach). ¶4 (optional) reference patterns + project-doc quotes as **traceability context** — and the slot where critic `Override` resolutions emit «Decision override: <headline> — rationale: <reason>» bullets. This section is WHAT + WHY, not HOW. Do NOT name a concrete datastore / broker / framework / library here — those belong to `architecture-design`.
 - **§2 Goals** — 2-3 measurable strategic outcomes as a bullet list. Each is a manifestation of the committed approach (§1 ¶3). No raw numbers here — numbers live in §7 KPIs.
 - **§3 Non-goals** — 3-4 explicit non-goals, each one sentence + a reason. Source: idea-brief §6 Out of scope. Keeps scope honest.
 - **§4 User stories** — ≥5 US (no upper cap) in `As a <role> / I want / So that` form. Skill proposes as many as needed to cover all roles from CONTEXT glossary + all goals from §2. Roles **only** from CONTEXT glossary (no `user`/`admin` invented if the glossary defines specific roles).
@@ -38,11 +38,11 @@ Five coverage types, at least one each:
 Checked by the critic's F6 and the pre-write regex scan:
 
 - **HTTP verbs**: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`.
-- **URL paths**: anything starting with `/` then a lowercase identifier (`/orders`, `/items/{id}`, `/api/v1/...`).
+- **URL paths**: anything starting with `/` then a lowercase identifier (`/events`, `/seating-plans/{id}`, `/api/v1/...`).
 - **status-code numerics** in the AC body: `200`, `201`, `400`, `401`, `403`, `404`, `409`, `5xx`, `500`, `503`.
-- **error-code strings** matching `[a-z_]+\.[a-z_]+` (e.g. `order.not_owner`, `validation.title_too_long`).
+- **error-code strings** matching `[a-z_]+\.[a-z_]+` (e.g. `event.not_owner`, `validation.name_too_long`).
 - **JSON fragments / payload bodies**: `{title, description}`, `{id, status: "draft"}`.
-- **SQL / DB constructs**: `UNIQUE(...)`, `FK`, raw `INSERT`/`SELECT`/`UPDATE`, constraint names — and any **driver/ORM-specific error type** (e.g. `pq.*`, `sqlalchemy.*`).
+- **SQL / DB constructs**: `UNIQUE(...)`, `FK`, raw `INSERT`/`SELECT`/`UPDATE`, constraint names — and any **driver/ORM-specific error type** (e.g. `Npgsql.PostgresException`, `DbUpdateException`).
 
 The technical mapping for all of these lives in `api-forge` (HTTP method/path/status, error-code strings, payload schemas) and `generate-data-model` / `decide-adr` (DB constructs). The PRD's AC is WHAT a user can observe, not HOW the system encodes it.
 

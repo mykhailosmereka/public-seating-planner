@@ -46,7 +46,7 @@ Read the upstream files first. Then probe the draft against the edits-log along 
 
 **F1 — Recommendation drift.** If the edits-log contains a `drop` or `edit` on a User Story / AC tied to the recommendation in idea-brief §13, does the draft's §1 Context ¶3 still cite that recommendation accurately? A PRD whose body no longer matches its own «committed approach» paragraph is drift. Cite the upstream commitment + the contradicting draft line.
 
-**F2 — Size-class creep.** Did `edit` / `add` resolutions introduce new block types / sub-objects / branches that materially expand the feature surface beyond the size in the draft's frontmatter `feature_size`? Flag even if the user did not see the size implication.
+**F2 — Size-class creep.** Did `edit` / `add` resolutions introduce new object types / sub-objects / branches that materially expand the feature surface beyond the size in the draft's frontmatter `feature_size`? Flag even if the user did not see the size implication.
 
 **F3 — Defer vs idea-brief vector.** For every item marked `drop` OR `save_as_oq` in the edits-log, check whether idea-brief §6 (Out of scope), §13 (Recommendation), or §11 (RICE) names that item as a critical engagement / adoption / risk driver. If yes, the defer re-introduces a vector the team already judged too important to drop. **Differentiate**: «dropped» (hard removal) vs «deferred to Open Questions» (softer — item still alive in §8 with owner+due, recoverable if the OQ resolves before downstream stages). Both can break the vector.
 
@@ -66,13 +66,13 @@ One finding per gap.
 Forbidden tokens (zero tolerance — list every hit):
 
 - HTTP verbs / methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE` (as standalone tokens).
-- URL paths: anything starting with `/` followed by lowercase identifier (`/courses`, `/lessons/{id}`, `/api/v1/...`).
+- URL paths: anything starting with `/` followed by lowercase identifier (`/events`, `/seating-plans/{id}`, `/api/v1/...`).
 - HTTP status codes as bare numerics in AC body: `200`, `201`, `400`, `401`, `403`, `404`, `409`, `5xx`, `500`, `503`.
-- Error-code strings matching `[a-z_]+\.[a-z_]+` (e.g. `course.not_methodist`, `validation.description_too_long`, `lesson.sequence_conflict`).
+- Error-code strings matching `[a-z_]+\.[a-z_]+` (e.g. `event.not_owner`, `validation.name_too_long`, `table.seat_conflict`).
 - JSON-schema fragments / payload bodies: `{title, description}`, `{id, status: "draft"}`.
-- SQL / DB constructs: `UNIQUE(...)`, `UNIQUE INDEX`, `FK`, raw SQL `INSERT`/`SELECT`/`UPDATE`, constraint names, driver/ORM-specific error types (e.g. `pq.*`, `sqlalchemy.*`).
+- SQL / DB constructs: `UNIQUE(...)`, `UNIQUE INDEX`, `FK`, raw SQL `INSERT`/`SELECT`/`UPDATE`, constraint names, driver/ORM-specific error types (e.g. `Npgsql.PostgresException`, `DbUpdateException`).
 
-Roles from CONTEXT glossary and domain invariant **names** (e.g. «no published lessons», «unique sequence per course» — as natural-language phrases, not constraint names) are **allowed** — they are business terms.
+Roles from CONTEXT glossary and domain invariant **names** (e.g. «one seat per attendee», «a table holds at most its seats» — as natural-language phrases, not constraint names) are **allowed** — they are business terms.
 
 For each hit: cite the exact AC line and the offending token. Suggested resolution: rewrite into business form OR move the technical detail to `api-forge` / `decide-adr`.
 
