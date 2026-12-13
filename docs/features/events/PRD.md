@@ -28,7 +28,7 @@ Traceability and decisions:
 - Domain rules come from `docs/bc-map.md` § Events: owner-only access (any other account sees no such event), names unique per owner (trimmed, case-insensitive), one calendar date with no time, past dates allowed, delete removes the event for good and the other contexts delete their data for it. Other contexts ask Events whether an account may see or change an event (ADR-0007).
 - The architecture map records the current stub (create with a name check, get, list; no owner) and that no context publishes or handles a notification yet.
 - **Delete clean-up in other contexts (AC-15):** Attendees, Seating Plans and the Seating Assistant aren't built yet. In this feature Events announces every deletion to the other contexts; each of those contexts' own features must remove its data for the deleted event to satisfy AC-15.
-- **Last save wins for event details** (author, during the PRD walk): when the owner edits one event in two places, the later save replaces the earlier one without a warning. This departs from the repo convention that concurrently edited items refuse stale saves; architecture-design records the exemption for Event.
+- **Stale saves of event details are refused** (author, changed during architecture-design; SAD §1 and §8): when the owner edits one event in two places, a save based on details that changed since they were opened is refused, nothing is saved, and the owner is shown the latest details. This follows the repo convention that concurrently edited items refuse stale saves (project ADR-0004).
 - **Decision override: next-steps checklist deferred, against idea-brief §13 locked-in pointer** — rationale (author): next steps are non-goals for now; the coming-soon entry points on the hub mitigate the brief's §10 "empty-hub dead end" risk.
 - **Decision override: the brief's §10 "incomplete events stay incomplete" risk goes unmeasured** (KPI dropped) — rationale (author): dates are optional by design.
 - **Decision override: the event limit is fixed at 1 inside Events until Subscriptions exists** — overrides ADR-0008 ("until Subscriptions exists, no limit is enforced, and none is hard-coded as a placeholder"). Rationale (author, 2026-12-12): keep the limit live at release, the brief's "limit up front" differentiator (§6), without building Subscriptions in this feature. ADR-0008 must be amended (§8).
@@ -140,10 +140,10 @@ Traceability and decisions:
 **When** they save another edit
 **Then** nothing is saved and the system tells them to try again shortly
 
-### AC-08 (US-02) — happy
+### AC-08 (US-02) — error
 **Given** an owner has the same event open in two places and saves a change in the first
 **When** they save a different change in the second
-**Then** the second save replaces the event's details without a warning, and both places show the latest details once reopened
+**Then** the second save is refused as stale and nothing from it is saved; the second place tells them the event was changed elsewhere and shows the latest details, and both places show the same details once reopened
 
 ### AC-09 (US-03) — happy
 **Given** an owner with five events: "Zoo trip" and "Book club" with no date, one on a date later this year, one next year, and one last year

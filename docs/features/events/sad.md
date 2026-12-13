@@ -43,7 +43,7 @@ Latency, time to interactive and accessibility (PRD §6) are further scenarios i
 
 <!-- Decision overrides (¶4) — filled by the Step-7 critic resolution loop. -->
 
-- **Decision override: stale saves of event details are refused (`xmin` → 409), against PRD AC-08 and the PRD §1 "Last save wins" bullet** — rationale (author): follow the repo convention of project ADR-0004; the PRD is to be updated (§11).
+- **Decision override: stale saves of event details are refused (`xmin` → 409), against PRD AC-08 and the PRD §1 "Last save wins" bullet** — rationale (author): follow the repo convention of project ADR-0004; PRD AC-08 and the §1 bullet have since been rewritten to match.
 
 ## 2. Constraints
 
@@ -297,7 +297,7 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 | Error handling | ProblemDetails: 400 validation keyed `name` / `venue` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
 | ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
 | Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
-| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. **Contradicts PRD AC-08 and the PRD §1 "Last save wins" bullet** (§11). Delete is not version-checked. | project ADR-0004 |
+| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
 | Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
 | Logging / privacy | Event name and venue are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
 | Output encoding | Name and venue are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
@@ -366,7 +366,6 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
 | No authentication outside Development: without the JWT scheme there are no real owners and no privacy (architecture map § Constraints) | High | Release to Development only (§2); the `/api/events` group requires an authenticated caller, so it refuses rather than answers when no scheme exists; JWT sign-in arrives with Accounts (project ADR-0005) | Mykhailo Smereka |
-| PRD AC-08 and the PRD §1 "Last save wins" bullet contradict §8 (`xmin` → 409 on a stale save) | High | PRD owner rewrites AC-08 (the second save is refused as stale and nothing is saved) and the §1 bullet before `/sdlc:complete-sequence-diagrams`; until then downstream stages follow §8, not the PRD text | Mykhailo Smereka |
 | Any account can read any event's attendee list: `GetAttendees` does not ask `IEventAccess` yet (PRD §6.1 known gap) | High | Accepted for this feature (PRD scoping); the Attendees feature adopts the verdict (AC-22); the Development-only release limits exposure | Mykhailo Smereka |
 | `EventDeleted` lost when the Server stops with it in the channel, or when a handler fails (no retry) | Medium | Accepted while nothing runs in production (§4 choice 4); the PostgreSQL outbox (project ADR-0003) is a release gate before the first production deploy; the orphan-check contract query (accepted debt below) ships with it | Mykhailo Smereka |
 | No `EventDeleted` handler in Attendees: deleting an event leaves its attendee rows (architecture map: orphaned attendees) | Medium | The Attendees feature adds an idempotent handler; AC-15 is met for attendees only then | Mykhailo Smereka |
@@ -404,5 +403,3 @@ Domain terms are canonical in [`CONTEXT.md`](CONTEXT.md) § Glossary (one-line s
 | `xmin` | PostgreSQL's row version, used by EF Core as the concurrency token; a save based on an older version is refused with 409 (§8). |
 | fixed window | A rate-limit window that counts requests per whole minute and then resets (ADR-0011). |
 | Development account | The fixed account (`DevelopmentAccount.Id`) that the Development-only scheme signs every request in as (project ADR-0005). |
-
-Not yet in `CONTEXT.md`: **access verdict** (a domain-facing term other contexts will use). Candidate for `/sdlc:fix-term access verdict`.
