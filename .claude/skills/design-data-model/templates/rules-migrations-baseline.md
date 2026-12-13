@@ -1,6 +1,6 @@
 # Migration rules — baseline
 
-<!-- Bootstrapped by sdlc/plugin/skills/generate-data-model. Edit freely. -->
+<!-- Bootstrapped by .claude/skills/design-data-model. Edit freely. -->
 <!-- These rules are an opinionated default — see "Defaults" in SKILL.md. -->
 
 ## Filenames

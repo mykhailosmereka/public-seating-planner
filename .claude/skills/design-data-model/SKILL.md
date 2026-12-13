@@ -1,5 +1,5 @@
 ---
-name: generate-data-model
+name: design-data-model
 model: inherit
 effort: medium
 agents: [explorer]
@@ -15,11 +15,11 @@ description: >-
   no CHECK/TRIGGER/business-default, SQL-first, timestamp-named idempotent migrations,
   "DB as dumb storage"). Hard-refuse if PRD.md or sad.md is missing. Triggers on
   "data model for {slug}", "schema for {slug}", "generate migrations for {slug}",
-  "DB design + migration", "/sdlc:generate-data-model {slug}".
-  Triggers: /sdlc:generate-data-model {slug}. Output: docs/features/{slug}/data-model.md
+  "DB design + migration", "/design-data-model {slug}".
+  Triggers: /design-data-model {slug}. Output: docs/features/{slug}/data-model.md
   + staged docs/features/{slug}/migrations/.
 triggers:
-  - /sdlc:generate-data-model
+  - /design-data-model
   - "data model for"
   - "schema for"
   - "generate migrations for"
@@ -27,9 +27,9 @@ triggers:
 stage: "07"
 ---
 
-# Skill: generate-data-model
+# Skill: design-data-model
 
-End-to-end runner for the persistence cut: data model + migrations + drift check in one pass. Greenfield-first by default; brownfield delta as `--mode brownfield`. Output is **shippable** — full `.up.sql` + `.down.sql`, not a plan — but **staged under `docs/features/<slug>/migrations/`, never written into the live `migrations/` tree.** `implement-tasks` **promotes** the staged pair into the repo's live `migrations/` (with the real timestamp / sequence value the convention assigns at promote-time) only when the feature is actually being built. This is deliberate: `generate-data-model` is a design stage several steps before `implement-tasks`, so a stray `migrate up` (a teammate's loop, CI, a deploy) must not be able to apply a half-designed schema to a real database.
+End-to-end runner for the persistence cut: data model + migrations + drift check in one pass. Greenfield-first by default; brownfield delta as `--mode brownfield`. Output is **shippable** — full `.up.sql` + `.down.sql`, not a plan — but **staged under `docs/features/<slug>/migrations/`, never written into the live `migrations/` tree.** `implement-tasks` **promotes** the staged pair into the repo's live `migrations/` (with the real timestamp / sequence value the convention assigns at promote-time) only when the feature is actually being built. This is deliberate: `design-data-model` is a design stage several steps before `implement-tasks`, so a stray `migrate up` (a teammate's loop, CI, a deploy) must not be able to apply a half-designed schema to a real database.
 
 ## Owner
 
@@ -39,9 +39,9 @@ Backend Lead.
 
 - "data model for <slug>", "schema for <slug>", "generate migrations for <slug>".
 - After PRD + sad.md §6.4 (ER stub) + at least the critical sequences exist. Run after `complete-sequence-diagrams` so the skill knows every table the runtime needs.
-- `/sdlc:generate-data-model <slug>` — explicit invocation.
-- `/sdlc:generate-data-model <slug> --mode brownfield` — analyze existing `migrations/` and propose a delta.
-- `/sdlc:generate-data-model <slug> --drift-only` — just compare the domain layer against the current schema; no generation.
+- `/design-data-model <slug>` — explicit invocation.
+- `/design-data-model <slug> --mode brownfield` — analyze existing `migrations/` and propose a delta.
+- `/design-data-model <slug> --drift-only` — just compare the domain layer against the current schema; no generation.
 - Skip if `data-model.md` exists AND every entity in it has a corresponding pair of staged migration files.
 
 ## Inputs
@@ -50,7 +50,7 @@ Backend Lead.
 - **Gate (hard refuse if missing):**
   - `docs/features/<slug>/PRD.md` — entities live in §4 user-story acceptance criteria.
   - `docs/features/<slug>/sad.md` — §6.4 ER section provides the initial relationships.
-  - If either is missing: STOP, suggest `sdlc:write-prd <slug>` or `sdlc:architecture-design <slug>`.
+  - If either is missing: STOP, suggest `/create-prd <slug>` or `/sdlc:architecture-design <slug>`.
 - Optional: the sequence diagrams in `sad.md §6` — each `writes/reads <entity>` note is an index candidate (one index per query, justified).
 - Optional: the domain layer (`internal/modules/<...>/domain/*` or stack-equivalent) — drift detection only.
 - **Convention source:** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its §Migrations / persistence section to learn **where** the live `migrations/` tree lives and **which migration tool** the repo uses, instead of re-scanning from scratch. The map gives module layout + migration location; the DB defaults below are NOT overridden by it. For **drift detection** specifically, `explorer` still reads the **actual domain layer** (the map gives layout; drift needs the real struct/field source). Re-scan only if the map is absent or stale.
@@ -109,7 +109,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
    - ER Mermaid diagram (manual layout — a clean ordered block, not auto-generated).
    - One entity table per aggregate.
    - Indexes table with `Query it serves` filled.
-   **Validate the `erDiagram` per [`../_shared/mermaid-check.md`](../_shared/mermaid-check.md)** (render-parse with `mmdc` if available, else the structural lint — valid cardinality glyphs + `type name` attribute lines; fix before continuing — never commit a broken diagram).
+   **Validate the `erDiagram` per the `sdlc` plugin's `_shared/mermaid-check.md`** (`~/.claude/plugins/marketplaces/sdlc/plugin/skills/_shared/mermaid-check.md`) (render-parse with `mmdc` if available, else the structural lint — valid cardinality glyphs + `type name` attribute lines; fix before continuing — never commit a broken diagram).
 
 10. **Generate migration files — STAGED in the feature folder, never the live tree.** Write the pairs into **`docs/features/<slug>/migrations/`** with a **feature-local timestamp-prefixed** name (`<YYYYMMDDhhmmss>_create_<entity>.up.sql` + matching `.down.sql`) that preserves intra-feature order. The SQL is full and shippable and follows every default (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`); only the **location** differs from a live migration. **Never write into the repo's live `migrations/` tree here.** `implement-tasks` **promotes** these staged pairs into the live `migrations/` (re-stamping the timestamp at promote-time so the live sequence stays correct, in feature-local order) when it runs the migration task. The SQL content rules are unchanged:
     - **Greenfield (default):** one create-`<entity>` `.up.sql` + `.down.sql` per entity (or per small aggregate). `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` everywhere; `ON CONFLICT DO NOTHING` on seeds.
@@ -185,7 +185,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 → [`./templates/data-model.md`](./templates/data-model.md) — output structure for the design doc.
 → [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) — baseline `.claude/rules/migrations.md` copied at step 2 when missing.
-→ [`../_shared/mermaid-check.md`](../_shared/mermaid-check.md) — validate the `erDiagram` after writing it.
+→ `~/.claude/plugins/marketplaces/sdlc/plugin/skills/_shared/mermaid-check.md` (the `sdlc` plugin's) — validate the `erDiagram` after writing it.
 → [`../_shared/handoff.md`](../_shared/handoff.md) — the stage-handoff block emitted at the end (step 16).
 
 ## Example invocation
