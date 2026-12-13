@@ -49,7 +49,7 @@ Rules for filling it:
 - **State the size used.** *What I did* names the `feature_size` the stage worked at — «size M (from
   `.size`)»; if the stage had to **default** because `.size` was missing, say so loudly — «size M
   (default — no `.size`; run `/sdlc:classify-size <slug>`)» — so a missing size surfaces at this gate,
-  not three stages later. (`write-prd` establishes `.size` at the start, so this should be rare.)
+  not three stages later. (`create-prd` establishes `.size` at the start, so this should be rare.)
 - **Review before continuing** — list **every artifact this stage wrote or changed**, each as a real
   `docs/features/<slug>/…` path (or repo-root path like `docs/architecture-map.md`) plus a one-liner
   on what to eyeball. This *is* the per-gate review checklist.
@@ -75,8 +75,8 @@ Rules for filling it:
 
 | Stage | Review before continuing (files written) | Run next |
 |---|---|---|
-| `map-architecture` | `docs/architecture-map.md` (+ `docs/adr/` + `docs/features/_scaffold/tasks/tasks.json` on greenfield) | `/sdlc:write-prd <slug>` · greenfield: `/sdlc:implement-tasks _scaffold` |
-| `write-prd` | `docs/features/<slug>/PRD.md` | `/sdlc:clarify-prd <slug>` |
+| `map-architecture` | `docs/architecture-map.md` (+ `docs/adr/` + `docs/features/_scaffold/tasks/tasks.json` on greenfield) | `/create-prd <slug>` · greenfield: `/sdlc:implement-tasks _scaffold` |
+| `create-prd` | `docs/features/<slug>/PRD.md` | `/sdlc:clarify-prd <slug>` |
 | `clarify-prd` | `docs/features/<slug>/PRD.md` (tightened) | `/sdlc:fix-term <slug>` ↳ or `/sdlc:architecture-design <slug>` |
 | `architecture-design` | `sad.md` (C4 §3/§5 + `target_surfaces`) + `adr/` | `/sdlc:complete-sequence-diagrams <slug>` |
 | `complete-sequence-diagrams` | `sad.md` §6 (flows + the `### Coverage: US/AC → flows` block) | `/sdlc:generate-data-model <slug>` |
@@ -87,7 +87,7 @@ Rules for filling it:
 | `implement-tasks` | the committed diff (code + tests) + `tasks/tracker.md` | `/sdlc:review-feature <slug>` |
 | `review-feature` | `_review/review-<date>.md` | `/sdlc:ship-feature <slug>` (PASS) · `/sdlc:implement-tasks <slug>` (CHANGES, no `/clear`) |
 | `ship-feature` | `CHANGELOG` + the PR | **Done** — PR command/URL; merge is your call |
-| `classify-size` | `.size` | resume — e.g. `/sdlc:write-prd <slug>` |
+| `classify-size` | `.size` | resume — e.g. `/create-prd <slug>` |
 | `fix-term` | `CONTEXT.md` | resume — e.g. `/sdlc:architecture-design <slug>` |
 | `decide-adr` | `adr/NNNN-<title>.md` | resume — `/sdlc:break-tasks <slug>` or `/sdlc:plan-tests <slug>` |
 | `roadmap` | `docs/roadmap.md` | resume your backbone stage |

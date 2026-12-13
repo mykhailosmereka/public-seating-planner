@@ -31,7 +31,7 @@ Artifact depth ∝ feature size. XS/S → minimal set; M+ → full.
 
 | Artifact (skill) | MVP (XS/S) | Full (M+) |
 |---|---|---|
-| PRD — `write-prd` | yes | yes |
+| PRD — `create-prd` | yes | yes |
 | clarify pass — `clarify-prd` | light (skip if no ambiguity) | yes |
 | CONTEXT.md glossary — `fix-term` | yes | yes |
 | SAD (Arc42 12 §) + C4 L1/L2 — `architecture-design` | 12 sections walked, more `<!-- N/A -->` allowed | all 12 filled |
@@ -47,12 +47,12 @@ Artifact depth ∝ feature size. XS/S → minimal set; M+ → full.
 
 ## Surface count is a second scaling axis
 
-Size (XS–XL) is the *depth* dial; the number of **target surfaces** a feature declares (in `architecture-design`, written to `sad.md` frontmatter `target_surfaces` → [`./surfaces.md`](./surfaces.md)) is a second, *breadth* axis on the artifact set. Each surface adds its own work: a UI surface (`web-frontend` / `mobile-app` / `desktop-app`) adds the `ui` task layer, UI-driven §6 flows, and the component / visual-regression / e2e-through-UI test tiers; a `cli` / `worker` / `library-sdk` surface adds its own contract form + flows. So a multi-surface feature (`[backend-service, web-frontend]`) is genuinely **larger** than a single-surface one of the same XS/S/M class — no new column here, but expect more tasks, more flows, and more test rows per extra surface.
+Size (XS–XL) is the *depth* dial; the number of **target surfaces** a feature declares (in `architecture-design`, written to `sad.md` frontmatter `target_surfaces` → the sdlc plugin's `_shared/surfaces.md`) is a second, *breadth* axis on the artifact set. Each surface adds its own work: a UI surface (`web-frontend` / `mobile-app` / `desktop-app`) adds the `ui` task layer, UI-driven §6 flows, and the component / visual-regression / e2e-through-UI test tiers; a `cli` / `worker` / `library-sdk` surface adds its own contract form + flows. So a multi-surface feature (`[backend-service, web-frontend]`) is genuinely **larger** than a single-surface one of the same XS/S/M class — no new column here, but expect more tasks, more flows, and more test rows per extra surface.
 
 ## Design line — optional by surface, not by size
 
 The design-line skills (`design-system`, `ux-flows`, `prepare-design-spec`, `screens` →
-[`./design-line.md`](./design-line.md)) don't scale with XS–XL; they switch on the **surface**:
+the sdlc plugin's `_shared/design-line.md`) don't scale with XS–XL; they switch on the **surface**:
 
 | Skill | N/A when | Who decides |
 |---|---|---|
@@ -74,4 +74,4 @@ Same skill, same template, smaller content footprint.
 
 ## Wrappers / gates
 
-A skill that reads `.size` skips heavy sub-artifacts for XS/S (separate test-plan, deployment view, full ADR sweep). `write-prd` **establishes `.size` at the start of the backbone** (it classifies + writes it if absent), so later stages normally read a real size. A stage that *still* finds none (e.g. `architecture-design` run standalone, before `write-prd`) defaults to **M** (the safe over-production default) **and says so in its handoff** — never a silent assumption.
+A skill that reads `.size` skips heavy sub-artifacts for XS/S (separate test-plan, deployment view, full ADR sweep). `create-prd` **establishes `.size` at the start of the backbone** (it classifies + writes it if absent), so later stages normally read a real size. A stage that *still* finds none (e.g. `architecture-design` run standalone, before `create-prd`) defaults to **M** (the safe over-production default) **and says so in its handoff** — never a silent assumption.

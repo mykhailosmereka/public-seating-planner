@@ -2,7 +2,7 @@
 
 > **Reference-only.** Not a skill. Skills and the implement engine read this for the model/effort
 > matrix, the override precedence, and the contract every spawned agent follows. The canonical
-> agent definitions live in `agents/*.md`; this file is the policy that ties them together.
+> agent definitions live in the sdlc plugin's `agents/*.md` (`critic` is copied to `.claude/agents/critic.md`); this file is the policy that ties them together.
 
 ## The roster (model + effort by role)
 
@@ -23,15 +23,15 @@ Model is chosen by the **kind of work**, not by taste — judgment gets the stro
 | `analyst` | multi-perspective review of approaches (judgment) | `opus` | `high` | Read, Grep, Glob |
 | `design-keeper` | reconcile the design document in any design tool with an MCP (pen.dev, Figma, others) with the design canon (execution, MCP writes) | `sonnet` | `medium` | inherits the session's tools (design-tool MCP names and prefixes vary per tool and per session); uses only the matching tool's MCP + Read/Grep/Glob + `stat`/`test -s` |
 
-Rationale: judgment quality (review, critique, ambiguity, strategy, multi-perspective synthesis) is where a stronger model pays off; execution (write code/tests to a clear spec) is well served by a balanced model and escalates only when it gets stuck; a read-only scan is cheap. The **ideation trio** (`write-prd` step 3, gated by the depth dial) follows the same logic: `researcher` is gathering-and-citing work (balanced model + web tools), while `strategist` and `analyst` are judgment (generating real alternatives, synthesizing across lenses) and get the strongest model.
+Rationale: judgment quality (review, critique, ambiguity, strategy, multi-perspective synthesis) is where a stronger model pays off; execution (write code/tests to a clear spec) is well served by a balanced model and escalates only when it gets stuck; a read-only scan is cheap. The **ideation trio** (`create-prd` step 3, gated by the depth dial) follows the same logic: `researcher` is gathering-and-citing work (balanced model + web tools), while `strategist` and `analyst` are judgment (generating real alternatives, synthesizing across lenses) and get the strongest model.
 
 ## Dispatching (`subagent_type`)
 
 These agents are **plugin-namespaced**. Spawn each with `subagent_type: "sdlc:<name>"` — the id Claude Code registers and shows in the available-agents list — **not** the bare name and **not** an `sdlc-…` prefix:
 
-`sdlc:explorer` · `sdlc:test-author` · `sdlc:implementer` · `sdlc:refactor` · `sdlc:reviewer` · `sdlc:critic` · `sdlc:devils-advocate` · `sdlc:researcher` · `sdlc:strategist` · `sdlc:analyst` · `sdlc:doc-flow` · `sdlc:design-keeper`
+`sdlc:explorer` · `sdlc:test-author` · `sdlc:implementer` · `sdlc:refactor` · `sdlc:reviewer` · `critic` · `sdlc:devils-advocate` · `sdlc:researcher` · `sdlc:strategist` · `sdlc:analyst` · `sdlc:doc-flow` · `sdlc:design-keeper`
 
-So when a skill says «dispatch the `explorer` agent», the call is `subagent_type: "sdlc:explorer"`. If the namespaced agent isn't available at runtime, fall back to the general-purpose (or `Explore`) agent the skill names, passing the same prompt.
+So when a skill says «dispatch the `explorer` agent», the call is `subagent_type: "sdlc:explorer"`. Exception: `critic` is a project agent (`.claude/agents/critic.md`) — dispatch it as `subagent_type: "critic"`, with `sdlc:critic` as the fallback. If the namespaced agent isn't available at runtime, fall back to the general-purpose (or `Explore`) agent the skill names, passing the same prompt.
 
 ## Override precedence (highest wins)
 

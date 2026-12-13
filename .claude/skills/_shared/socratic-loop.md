@@ -1,7 +1,7 @@
 # Socratic loop — canonical batch validation + 4-state machine + edits-log
 
 > **Reference-only.** This file is not a skill — it has no `SKILL.md` and never triggers.
-> Skills that run a Socratic validation pass (`write-prd`, `architecture-design`) read this file for the
+> Skills that run a Socratic validation pass (`create-prd`, `architecture-design`) read this file for the
 > canonical machine and keep only a short **delta** of their own decision-types and section list.
 
 ## TL;DR
@@ -75,9 +75,9 @@ A section is done when every decision in it has exactly one resolution applied, 
 
 ## Per-skill delta (what each consuming skill defines locally)
 
-A consuming skill's `references/socratic.md` (or an inline ≤5-line block in `SKILL.md`) supplies only:
+A consuming skill's `references/socratic-loop.md` (or an inline ≤5-line block in `SKILL.md`) supplies only:
 
-- **Section/group list** walked in order (e.g. `write-prd`: the 5 AC coverage types; `architecture-design`: Arc42 §1–§12).
+- **Section/group list** walked in order (e.g. `create-prd`: the 5 AC coverage types; `architecture-design`: Arc42 §1–§12).
 - **Decision-types catalog** for this artifact (e.g. `architecture-design`: Strategic / Building-block / Crosscutting / Quality-scenario / Risk).
 - **Per-skill gate** run on Approved decisions, if any (e.g. `architecture-design`: blast-radius → ADR).
 - **Open-Questions table location** (which section absorbs `save_as_oq` rows).

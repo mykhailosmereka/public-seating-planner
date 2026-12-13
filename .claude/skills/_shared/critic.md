@@ -1,12 +1,12 @@
 # Clean-context critic — canonical dispatch + F1–F6 skeleton
 
-> **Reference-only.** Not a skill. Skills that run a post-Socratic critic (`write-prd`, `architecture-design`)
+> **Reference-only.** Not a skill. Skills that run a post-Socratic critic (`create-prd`, `architecture-design`)
 > read this file for the canonical dispatch + failure-class skeleton and keep only a short
 > **delta** naming their artifact, upstream files, and any F6 specialization.
 
 ## Why a separate critic
 
-The Socratic loop ([socratic-loop.md](./socratic-loop.md)) walks one section at a time and never returns to a written section. So it **cannot** see cross-section drift introduced by later edits, nor structural gaps the author missed while self-editing. The critic is a single `Agent` (`subagent_type: "general-purpose"`, **clean context** — it never saw the conversation). It re-reads the upstream artifacts itself (no paraphrase poisoning) and probes the draft against the edits-log.
+The Socratic loop ([socratic-loop.md](./socratic-loop.md)) walks one section at a time and never returns to a written section. So it **cannot** see cross-section drift introduced by later edits, nor structural gaps the author missed while self-editing. The critic is a single `Agent` (`subagent_type: "critic"`, defined in `.claude/agents/critic.md`; fallback `sdlc:critic`, then `general-purpose`; **clean context** — it never saw the conversation). It re-reads the upstream artifacts itself (no paraphrase poisoning) and probes the draft against the edits-log.
 
 ## How a skill dispatches it
 
@@ -73,6 +73,6 @@ For F5/F6, list every gap/hit — one bullet each. **Cite-mode is required**: ev
 ## Per-skill delta (what each consuming skill supplies)
 
 - **`{{ARTIFACT_NAME}}`** — e.g. "Software Architecture Document (Arc42 12 sections)" or "Product Requirements / PRD".
-- **`{{UPSTREAM_FILES}}`** — the bullet list of files the critic must Read (e.g. write-prd → `CONTEXT.md`, idea source; architecture-design → `PRD.md`, `CONTEXT.md`, `adr/`).
+- **`{{UPSTREAM_FILES}}`** — the bullet list of files the critic must Read (e.g. create-prd → `CONTEXT.md`, idea source; architecture-design → `PRD.md`, `CONTEXT.md`, `adr/`).
 - **F5 structural floor** — the concrete checklist for this artifact (which sections/diagrams/tables are required).
-- **F6 specialization** — the artifact's leak rules. `write-prd`: forbidden implementation tokens in AC (HTTP verbs, URL paths, status codes, error-code strings, SQL constructs) — list every hit. `architecture-design`: NFR-number leak + strawman-ADR + constraint-vs-repo contradiction.
+- **F6 specialization** — the artifact's leak rules. `create-prd`: forbidden implementation tokens in AC (HTTP verbs, URL paths, status codes, error-code strings, SQL constructs) — list every hit. `architecture-design`: NFR-number leak + strawman-ADR + constraint-vs-repo contradiction.
