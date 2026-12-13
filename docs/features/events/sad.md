@@ -361,25 +361,25 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 
 ## 11. Risks and technical debt
 
-<!-- 🎯 Навіщо: ⭐ збирає ВСЕ, що може зламатись — і не лише технічне. Без §11 ризики   -->
-<!--           обговорюються на стендапах і губляться; борг лишається у голові того,    -->
-<!--           хто його прийняв.                                                          -->
-<!-- 📋 Що писати: таблиця ризик/борг — серйозність — мітигація — власник. Технічний    -->
-<!--           борг окремою секцією.                                                      -->
-<!-- 📌 Приклад: «EM не пушить — member не оновлює дані | High | …». Перший ризик —      -->
-<!--           часто продуктовий, не технічний. Це нормально.                            -->
-
-<!-- Severity column literals: Low / Medium / High for regular risks; "Open question" for rows
-     created by Step-7 `Save as Open Question` resolutions (see references/socratic-loop.md). -->
-
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
-| <e.g. Outbox lag may reach hours during downstream outage> | Medium | <Alert >10 min, on-call playbook, retry backoff> | <DevOps> |
-| <e.g. No event schema versioning in v1> | Medium | <ADR-NNNN planned for v2, graceful handling of unknown fields> | <Backend> |
-| Open architectural decision: <decision-headline> | Open question | Resolve before <stage trigger or YYYY-MM-DD>; <inline rationale from Step-7 Save-as-OQ> | <owner> |
+| No authentication outside Development: without the JWT scheme there are no real owners and no privacy (architecture map § Constraints) | High | Release to Development only (§2); the `/api/events` group requires an authenticated caller, so it refuses rather than answers when no scheme exists; JWT sign-in arrives with Accounts (project ADR-0005) | Mykhailo Smereka |
+| PRD AC-08 and the PRD §1 "Last save wins" bullet contradict §8 (`xmin` → 409 on a stale save) | High | PRD owner rewrites AC-08 (the second save is refused as stale and nothing is saved) and the §1 bullet before `/sdlc:complete-sequence-diagrams`; until then downstream stages follow §8, not the PRD text | Mykhailo Smereka |
+| Any account can read any event's attendee list: `GetAttendees` does not ask `IEventAccess` yet (PRD §6.1 known gap) | High | Accepted for this feature (PRD scoping); the Attendees feature adopts the verdict (AC-22); the Development-only release limits exposure | Mykhailo Smereka |
+| `EventDeleted` lost when the Server stops with it in the channel, or when a handler fails (no retry) | Medium | Accepted while nothing runs in production (§4 choice 4); the PostgreSQL outbox (project ADR-0003) is a release gate before the first production deploy | Mykhailo Smereka |
+| No `EventDeleted` handler in Attendees: deleting an event leaves its attendee rows (architecture map: orphaned attendees) | Medium | The Attendees feature adds an idempotent handler; AC-15 is met for attendees only then | Mykhailo Smereka |
+| One Server instance assumed: the integration-event channel and the edit rate limiter live in process memory | Low | Outbox and a shared rate-limit store before running more than one instance (§7) | Mykhailo Smereka |
+| PRD production measurements (periodic over-limit / duplicate-name count, periodic orphan check) cannot run before production | Low | Added with the first production release (§10 QG-2, QG-3) | Mykhailo Smereka |
+| Brownfield: stub rows in `events."Events"` have no owner; the Events migration history carries `AddAttendees` + `RemoveAttendees` from before the split | Low | The new migration gives existing rows the Development account as owner (Development-only data); generate-data-model reviews the EF-generated SQL | Mykhailo Smereka |
+| The Development account is seeded over its own event limit (five events, §5) | Low | Documented in §5; delete seed events to try create; they return on the next start | Mykhailo Smereka |
 
 **Accepted debt (acceptable in v1, plan to fix later):**
-- <e.g. Goal entity is not versioned (immutable) — OK for v1, may need audit versioning in v2>
+- The event limit is a hard-coded 1 inside Events; replace `FixedEventLimit` with a read from `Subscriptions.Contracts` when Subscriptions exists ([ADR-0010](adr/0010-fixed-event-limit-in-events-under-advisory-lock.md)).
+- Fixed-window edit limit allows a burst at a window boundary, and edits refused for validation still use a permit ([ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md)).
+- No `Status` column until the archive feature; `EventAccessResult.ReadOnly` is defined but never returned until then.
+- The typed-name delete confirmation exists only in the SPA; a mobile client must build the same dialog.
+- The event list is unpaged; paging is added when a tier allows more than 50 events.
+- Delete-to-reset (create, use, delete, repeat on the Free tier) is allowed by definition (PRD §6.1, glossary "event limit").
 
 ## 12. Glossary
 
