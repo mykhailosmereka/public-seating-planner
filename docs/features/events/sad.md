@@ -274,24 +274,17 @@ Until the outbox exists (§4 choice 4, §11), an `EventDeleted` still in the cha
 
 ## 7. Deployment view
 
-<!-- 🎯 Навіщо: ТОПОЛОГІЯ, яку DevOps має знати без читання Helm-чартів — скільки реплік,  -->
-<!--           де живе фоновий обробник, ПРИ ЯКИХ ЧИСЛАХ масштабуємось.                     -->
-<!-- 📋 Що писати: 2-3 речення про топологію + метрики + алерти + конкретні числа-пороги.   -->
-<!-- 📌 Приклад: «500 IC → партиціонування за кварталом» (не «при зростанні подумаємо»).    -->
-<!-- 🎯 Можна N/A для XS/S функцій, що переюзають існуюче розгортання без змін.            -->
-
-<Topology in 2-3 sentences. Where it runs (k8s / VM / serverless), replicas, scaling thresholds.>
+No new deployable. Everything runs under the Aspire AppHost, **in Development only** until Accounts brings sign-in (§2): PostgreSQL 18 container → `MigrationService` (events migration + Development seed, then exits) → **one `Server` process** (Events module under `/api/events`, integration-event dispatcher, the built SPA through `UseFileServer`) → the Vite dev server for `webfrontend` (proxies `/api` to the Server).
 
 **Monitoring:**
-- <Metrics — e.g. Prometheus `<metric_name>`>
-- <Alerts — e.g. "outbox lag > 10 min → page on-call">
-- <Tracing — e.g. OpenTelemetry HTTP spans>
+- Latency: ASP.NET Core's built-in `http.server.request.duration` histogram, per route, through `ServiceDefaults` OpenTelemetry into the Aspire dashboard; p95 per operation is read from it (PRD §6 NFR).
+- Events meter `SeatingPlanner.Events` (`System.Diagnostics.Metrics`, no package): counters `events.created`, `events.create_refused` (tag `reason` = `limit` | `name`), `events.deleted`, `events.edit_rate_limited`. Counters carry no event names or venues (§8).
+- Tracing: existing ASP.NET Core and dispatcher spans; handler failures are already logged and traced by the dispatcher (ADR-0003).
+- Alerts: none — Development has no alerting stack; alerting arrives with the first production deployment (AWS, not in code yet).
 
 **Scaling thresholds:**
-- <e.g. 500 IC × 5 goals × 26 checkpoints/Q = 65k rows/year — comfortable in one table>
-- <e.g. partitioning by quarter at >500k rows/year>
-
-<!-- For XS/S that doesn't change deployment: <!-- N/A: feature reuses existing deployment unit -->. -->
+- Event list unpaged up to 50 events per owner (the PRD §6 latency bound; the Free tier allows 1). Paging is added when a tier allows more than 50.
+- One Server instance. The advisory lock lives in PostgreSQL and holds across instances, but the in-memory integration-event channel and the edit rate limiter (§8) are per process: running more than one instance needs the outbox (ADR-0003) and a shared rate-limit store first (§11).
 
 ## 8. Crosscutting concepts
 
