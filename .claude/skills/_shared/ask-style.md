@@ -51,7 +51,7 @@ If a question reads like a config dump or a spec excerpt, it's wrong. Write it a
 - Technical terms without a gloss (UNION, backfill, GIN, cursor, idempotent, transactional…).
 - Trade-offs hidden in a follow-up («if you pick this I'll later ask about X, which has complexity Y»).
 
-## Counter-example (deprecated) vs correct
+## Counter-example vs correct
 
 ```
 # DON'T — opaque next step, no gloss
@@ -107,6 +107,6 @@ Options:
 
 The dry version is unanswerable without knowing what RICE is; the explanatory version teaches the term in the act of asking and makes the trade-off obvious.
 
-## Why (feedback, 2026-05-23 + reinforced 2026-05-29)
+## Why
 
 The user is a PM, methodist, or junior dev opening the repo for the first time. Terse questions give them neither the substance of the decision nor the difference between options; dry, term-dense questions are the most common failure, which is why this file leads with the "never ask dryly / gloss every term" rule above.
