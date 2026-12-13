@@ -288,22 +288,21 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 
 ## 8. Crosscutting concepts
 
-<!-- 🎯 Навіщо: НАСКРІЗНІ ПАТЕРНИ, які перетинають кілька модулів: логування, помилки,    -->
-<!--           авторизація, ID strategy, outbox, кеш. ⭐ Друга найгустіша секція.          -->
-<!--           Якщо патерн всередині одного модуля — він НЕ сюди. Якщо це конвенція        -->
-<!--           проєкту в цілому — у CLAUDE.md.                                              -->
-<!-- 📋 Що писати: таблиця концепт / конвенція / де визначено. Один рядок на концепт.      -->
-<!-- 📌 Приклад: «UUID v7 (час+випадковий, сортується) у app-layer» — як default з CLAUDE.md. -->
-
 | Concept | Convention | Where defined |
 |---|---|---|
-| Logging | <e.g. structured slog, fields `module=<name>`> | <CLAUDE.md §X or here> |
-| Authentication | <e.g. JWT via session middleware> | <CLAUDE.md §X> |
-| Error handling | <e.g. domain sentinel → ports/errors.go → apperr JSON> | <CLAUDE.md §X> |
-| ID strategy | <e.g. UUID v7 in app layer> | <CLAUDE.md §X> |
-| Internationalisation | <e.g. N/A, English only> | — |
-| Observability | <e.g. OpenTelemetry on HTTP boundaries> | — |
-| Outbox / events | <module-specific patterns, if any> | <here> |
+| Authentication | Caller from `ICurrentAccount` only; the `/api/events` group requires an authenticated caller, so without a scheme (outside Development) it refuses instead of answering. The owner is never read from the request. | project ADR-0005, `.claude/rules/backend-modules.md` |
+| Authorization | Every slice loads by id **and** owner; not yours, deleted and never existed all give the same 404 ProblemDetails. `IEventAccess` reuses that check (`NotFound` for another owner). | project ADR-0007, `.claude/rules/events.md` |
+| Error handling | ProblemDetails: 400 validation keyed `name` / `venue` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
+| ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
+| Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
+| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. **Replaces §5's "last save wins" note on `UpdateEventDetails`, and contradicts PRD AC-08 and the PRD §1 "Last save wins" bullet** (§11). Delete is not version-checked. | project ADR-0004 |
+| Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
+| Logging / privacy | Event name and venue are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
+| Output encoding | Name and venue are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
+| Integration events | `EventDeleted(EventId)` after the delete commits; `EventLimitReached(AccountId)` after a create refused for the limit; records in `Events.Contracts`, ids only. In-memory channel until the outbox (§4 choice 4). | project ADR-0003, `.claude/rules/backend-modules.md` |
+| Internationalisation | N/A — English only in the MVP | — |
+| Accessibility | Flows built from Base UI primitives in `@workspace/ui`; keyboard-only interaction tests plus an automated axe-core check (MPL-2.0, unmodified) in the Vitest component tests, run in CI; 0 critical violations. | PRD §6 NFR, here |
+| Observability | OpenTelemetry via `ServiceDefaults`; `SeatingPlanner.Events` meter (§7) | §7 |
 
 ## 9. Architecture decisions
 
