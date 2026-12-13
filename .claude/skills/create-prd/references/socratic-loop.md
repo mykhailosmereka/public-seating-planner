@@ -53,7 +53,7 @@ Per-section batch, not per-item-across-sections. For each section in order:
 4. **7d. Run the coverage gate** (§5 only) — after all resolutions, verify both floors. If either is broken, regenerate a replacement AC and run a mini-batch. Loop until both floors hold or user `Save-as-OQ`-s the regenerated AC (critic handles it downstream).
 5. **7e. Repeat for the next section.** The skill never returns to a previous section — cross-section drift is the critic's job.
 
-On-disk artifacts are not touched until a section is resolved. Then write to disk + commit one bundled commit per section.
+On-disk artifacts are not touched until a section is resolved. Then write the section into `docs/features/<slug>/PRD.md` and commit it — one commit per section (e.g. `03: PRD for <slug> — §5 acceptance criteria`), so each section is easy to review. Commit on a feature branch, never on `main` or `release/*` (if the current branch is one, propose `feature/<slug>-prd` first). Never push.
 
 ## Exit condition
 

@@ -24,7 +24,7 @@ For each section/group in order, the skill:
 2. **Walk per-decision resolutions** — one `AskUserQuestion` per decision, using the 4-state machine below.
 3. **Apply transitions** to the in-memory section as each resolution arrives.
 4. **Run any per-skill gate** on Approved decisions (e.g. `architecture-design`'s blast-radius gate → ADR). Edit/Drop/Save-as-OQ do not trigger gates.
-5. **Write the resolved section to disk** + any files the gate spawned + commit one bundled commit per section.
+5. **Write the resolved section to disk** + any files the gate spawned + commit one bundled commit per section (on a feature branch, never on `main` or `release/*`; never push).
 6. **Move to the next section.** The skill **never returns** to a written section — cross-section drift is the critic's job, not a re-walk.
 
 On-disk artifacts are **not touched** until step 5. Everything before that is in-memory.

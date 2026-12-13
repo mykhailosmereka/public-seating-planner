@@ -40,13 +40,11 @@ env var  >  per-invocation (the Agent call)  >  frontmatter  >  session
 ```
 
 - **`model`** env: `CLAUDE_CODE_SUBAGENT_MODEL`. Values: `haiku|sonnet|opus|inherit|<full-model-id>`.
-- **`effort`** env: `CLAUDE_CODE_EFFORT_LEVEL`. Values: `low|medium|high|xhigh|max|<number>` (`xhigh`/`max` only on Opus 4.8 / 4.7).
+- **`effort`** env: `CLAUDE_CODE_EFFORT_LEVEL`. Values: `low|medium|high|xhigh|max|<number>` (not every model supports every level).
 - Per-project overrides live in `.claude/sdlc.local.md` as `model_<role>` / `effort_<role>` keys (see the implement settings).
 
-> **Caveat (verify on your build).** Some Claude Code builds have reported the `effort:` *frontmatter*
-> having no observable runtime effect (GitHub claude-code#43083). The field is documented and we set
-> it, but treat the **env path** (`CLAUDE_CODE_EFFORT_LEVEL`) as the reliable lever, and the per-role
-> `effort_*` settings keys map to it. If a run feels under-reasoned, set the env var.
+> **Caveat.** If a run feels under-reasoned despite the `effort:` frontmatter, set the env var
+> `CLAUDE_CODE_EFFORT_LEVEL`; the per-role `effort_*` settings keys map to it.
 
 ## Scale with feature size
 
