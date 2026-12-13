@@ -45,29 +45,30 @@ Latency, time to interactive and accessibility (PRD §6) are further scenarios i
 
 ## 2. Constraints
 
-<!-- 🎯 Навіщо: §4 (стратегія) працює тільки коли §2 зафіксувала, ЩО ВЖЕ ЗАФІКСОВАНО:    -->
-<!--           стек, версії, дедлайн, регуляторні вимоги. Це вхід, не вихід.             -->
-<!-- 📋 Що писати: чотири блоки — Технічні / Організаційні / Конвенції / Регуляторні.     -->
-<!-- 📌 Приклад: «Postgres 18» (не «Postgres»); «дедлайн Q3 — жорсткий» (не «бажано»).    -->
+Source: [`docs/architecture-map.md`](../../architecture-map.md) § Stack (reflects `197079b`; backend code unchanged since, frontend workspace already reflected).
 
 **Technical.**
-- <Language + version, e.g. Go 1.26>
-- <Framework + version, e.g. chi v5.1, pgx v5.7>
-- <Datastore + version, e.g. Postgres 18>
-- <Architecture convention, e.g. hexagonal per CLAUDE.md>
+- C# on .NET 10, SDK `10.0.115` (`global.json`); .NET Aspire 13.6.5 orchestration.
+- ASP.NET Core minimal APIs; EF Core 10 via `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` 13.6.5; OpenTelemetry 1.17 through `ServiceDefaults`.
+- PostgreSQL 18.3, one schema per module (`events` for this feature).
+- SPA: React 19.3, TypeScript 6.0, Vite 8, Tailwind CSS 4 in the pnpm 11 + Turborepo 2 workspace `src/frontend`; components from `@workspace/ui` (shadcn/ui, style `base-nova` on Base UI, `lucide-react`). No router and no server-state library yet.
+- Tests: xUnit v3 + Shouldly + Testcontainers.PostgreSql (real PostgreSQL); Vitest + React Testing Library + jsdom.
+- Architecture: modular monolith with vertical slices (project ADR-0001, ADR-0002); in-process integration events (ADR-0003); schema per module, UUIDv7, DB unique index per uniqueness rule (ADR-0004); caller from `ICurrentAccount` (ADR-0005); frontend features never import each other (ADR-0006); access verdict for other contexts (ADR-0007); limits enforced in the owning context under an advisory lock (ADR-0008).
 
 **Organisational.**
-- <Effort budget, e.g. 3 person-weeks>
-- <Deadline, e.g. 2026-Q3 hard>
-- <Team composition, e.g. 1 backend + 0.5 frontend>
+- One developer, inside the ~2-month MVP (`SPEC.md`); no hard deadline. Events goes first because Attendees, Seating Plans and the Seating Assistant build on an owned event (PRD §1).
+- **Release:** Development only until Accounts brings JWT sign-in (ADR-0005). Outside Development there is no authentication scheme, so owners and privacy can't hold there; see §11.
 
 **Conventions.**
-- <Link to CLAUDE.md or project conventions>
-- <Naming, ID strategy, error-handling pattern>
+- [`AGENTS.md`](../../../AGENTS.md), [`ARCHITECTURE.md`](../../../ARCHITECTURE.md), `.claude/rules/backend-modules.md`, `events.md`, `frontend.md`, `backend-tests.md`.
+- Feature slices `Features/{Feature}/{Feature}.cs` with `internal HandleAsync` → `TypedResults`; errors as ProblemDetails; additive-only API changes under `/api`.
+- Ids `Guid.CreateVersion7()`; UTC `timestamptz`; the event date is `DateOnly` (`date` column, no time zone).
+- Dependencies: permissive licenses only (`AGENTS.md` § Dependencies), `node tools/check-licenses.mjs` after any package change, lock files committed.
 
 **Regulatory / external.**
-- <e.g. GDPR — user deletion behavior per ADR-NNNN>
-- <e.g. SOC2, PCI — applicable controls>
+- Event name and venue are **confidential** personal data: they may contain people's names and a home address (PRD §6.1). No specific regulation is named in the PRD.
+- Security review required before release (PRD §6.1).
+- Share links remain the only anonymous endpoints (ADR-0005); every Events endpoint requires a signed-in account.
 
 ## 3. Context and scope
 
