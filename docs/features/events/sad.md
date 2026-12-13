@@ -197,35 +197,80 @@ C4Container
 
 ## 6. Runtime view
 
-<!-- 🎯 Навіщо: ПОТІК У RUNTIME для 1-2 критичних сценаріїв. Хто з ким коли і у якому     -->
-<!--           порядку говорить. Без §6 §5 — лише купа коробок без життя.                  -->
-<!-- 📋 Що писати: Mermaid sequenceDiagram. Учасники — імена з §5 (не вигадуй нові!).      -->
-<!--           Повідомлення семантичні («складає чорновик»), БЕЗ HTTP-методів/шляхів —     -->
-<!--           ендпоінт-рівневі sequence-діаграми зʼявляться у stage 06 (api-forge).        -->
-<!-- ⏳ RESERVED FOR SEQUENCES: architecture-design сіє лише primary flow(s) тут.          -->
-<!--           complete-sequence-diagrams (stage 06) ДОПОВНЮЄ §6 кожним критичним flow /    -->
-<!--           кожним §5 AC — без обмеження. Не намагайся покрити все тут.                  -->
-<!-- 📌 Приклад: «methodist → web-app: складає чорновик → web-app → content-api: зберегти». -->
+<!-- Seeded by architecture-design; complete-sequence-diagrams (stage 06) adds a flow for every
+     remaining critical flow / PRD §5 AC. Messages are semantic; endpoints and status codes arrive with api-forge. -->
 
-**Critical flow 1: <flow name>**
+Participants are the §5 containers: `webfrontend`, `Server: Events API`, `seatingplannerdb`, `Other context modules`.
+
+**Critical flow 1: create an event within the limit (AC-01, AC-02, AC-03, AC-19, AC-20)**
 
 ```mermaid
 sequenceDiagram
-    actor User
-    participant API
-    participant Service
-    participant DB
-    User->>API: <request>
-    API->>Service: <call>
-    Service->>DB: <write tx>
-    DB-->>Service: ok
-    Service-->>API: result
-    API-->>User: 201
+    actor Account
+    participant Web as webfrontend
+    participant Api as Server: Events API
+    participant Db as seatingplannerdb
+    Account->>Web: enters only the event name and submits
+    Web->>Api: create event with the name
+    Api->>Api: trim and check the name is 3 to 100 characters
+    alt name invalid
+        Api-->>Web: refused, name must be 3 to 100 characters
+        Web-->>Account: message next to the name
+    else name valid
+        Api->>Db: begin transaction and take the advisory lock on the owner
+        Api->>Db: count the owner's events and look for the same name ignoring case
+        alt owner already at the event limit
+            Api->>Db: roll back
+            Api->>Api: publish EventLimitReached after the rollback
+            Api-->>Web: refused, the Free tier allows 1 event
+            Web-->>Account: event-limit message
+        else same name already used by this owner
+            Api->>Db: roll back
+            Api-->>Web: refused, you already have an event with this name
+            Web-->>Account: message next to the name
+        else under the limit and name free
+            Api->>Db: insert the event with the caller as owner, no date, no venue
+            Db-->>Api: committed, or a unique-name violation from a race
+            Api-->>Web: created event id, or the same duplicate-name refusal
+            Web-->>Account: opens the event hub
+        end
+    end
 ```
 
-<!-- For XS/S: 1 flow above is enough. For M+: add 2-4 more (e.g. failure-mode flow, async flow). -->
+The second of two simultaneous creates waits on the advisory lock, then counts the first one's event and is refused with the event-limit message (AC-20).
 
-**Critical flow 2: <e.g. async event propagation>** — <if applicable, otherwise N/A>.
+**Critical flow 2: delete an event and announce it (AC-12, AC-13, AC-14, AC-15, AC-21)**
+
+```mermaid
+sequenceDiagram
+    actor Owner
+    participant Web as webfrontend
+    participant Api as Server: Events API
+    participant Db as seatingplannerdb
+    participant Mods as Other context modules
+    Owner->>Web: chooses delete on the event hub
+    Web-->>Owner: confirmation names the event and what is lost, asks to type the name
+    Owner->>Web: types the name and confirms
+    Web->>Web: compare the typed name ignoring case and surrounding spaces
+    alt typed name does not match
+        Web-->>Owner: confirm stays disabled, nothing is sent
+    else typed name matches
+        Web->>Api: delete the event
+        Api->>Db: delete the event where id and owner match
+        alt no row for this id and owner
+            Api-->>Web: not found, same as an event that never existed
+            Web-->>Owner: event not found
+        else row deleted and committed
+            Api->>Api: publish EventDeleted with the event id after the commit
+            Api-->>Web: deleted
+            Web-->>Owner: back to the event list, the limit place is free
+            Api-)Mods: deliver EventDeleted through the in-memory channel
+            Mods->>Mods: each module removes its own data for the event
+        end
+    end
+```
+
+Until the outbox exists (§4 choice 4, §11), an `EventDeleted` still in the channel when the Server stops is lost, and a failing handler is logged, not retried.
 
 ## 7. Deployment view
 
