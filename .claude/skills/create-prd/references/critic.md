@@ -1,6 +1,6 @@
 # create-prd — delta over the shared critic
 
-Read [`../../_shared/critic.md`](../../_shared/critic.md) for the canonical dispatch and F1–F6 skeleton (F1 recommendation drift · F2 size creep · F3 dropped-but-critical item · F4 silent edit · F5 coverage gap · F6 implementation leak). create-prd supplies only the deltas below; the skill fills the placeholders and dispatches one clean-context `Agent` via `subagent_type: "critic"`.
+Read [`../../_shared/critic.md`](../../_shared/critic.md) for the canonical dispatch and F1–F6 skeleton (F1 recommendation drift · F2 size creep · F3 dropped-but-critical item · F4 silent edit · F5 coverage gap · F6 implementation leak). create-prd supplies only the deltas below; the complete prompt, with them already merged in, is [`critic-prompt.md`](./critic-prompt.md) — the skill fills its placeholders and dispatches one clean-context `Agent` via `subagent_type: "critic"`.
 
 ## Placeholders
 

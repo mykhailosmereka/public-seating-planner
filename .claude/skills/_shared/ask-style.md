@@ -46,8 +46,7 @@ If a question reads like a config dump or a spec excerpt, it's wrong. Write it a
 
 ## Forbidden
 
-- Terse labels («Approve», «Edit», «Drop», «Reword»).
-- One-line descriptions.
+- A bare label with a one-line description («Approve» — «Apply decision.»). A short action label is fine; the description is where you explain.
 - Technical terms without a gloss (UNION, backfill, GIN, cursor, idempotent, transactional…).
 - Trade-offs hidden in a follow-up («if you pick this I'll later ask about X, which has complexity Y»).
 

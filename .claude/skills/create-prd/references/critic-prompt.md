@@ -1,6 +1,6 @@
 # Critic Sub-Agent Prompt — Protocol step 8 of create-prd
 
-This file holds the canonical prompt body for the post-Socratic critic. The skill (`SKILL.md` Protocol §8) reads this file, then dispatches a single `Agent` call (`subagent_type: "critic"`, `model: opus`, `effort: high`) with **clean context**. The critic has not seen the Socratic conversation — it sees only the inputs the skill inlines into the prompt + the upstream files it re-reads itself.
+This file holds the canonical prompt body for the post-Socratic critic. The skill (`SKILL.md` Protocol step 8) reads this file, then dispatches a single `Agent` call (`subagent_type: "critic"`, `model: opus`, `effort: high`) with **clean context**. The critic has not seen the Socratic conversation — it sees only the inputs the skill inlines into the prompt + the upstream files it re-reads itself.
 
 The critic exists to catch cross-section drift caused by user edits during §7 Socratic loop (which a per-item loop cannot see) and AC implementation-leaks introduced during draft. See [`critic.md`](./critic.md) for the dispatch contract, resolution loop, and failure modes.
 

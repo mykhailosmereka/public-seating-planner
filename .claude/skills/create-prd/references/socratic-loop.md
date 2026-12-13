@@ -10,8 +10,8 @@ Read [`../../_shared/socratic-loop.md`](../../_shared/socratic-loop.md) for the 
 
 - **User story** (§4) — Approve / Edit / Drop / Save-as-OQ. Dropping a US that owned the only AC of a coverage type triggers the §5 coverage gate (a). Dropping the **entire** US is a legitimate de-scope and does not fire the use-case floor (b) — only a retained US losing its last AC does.
 - **Acceptance criterion** (§5) — the 4-state machine **plus a 5th option «Add another AC»** (user dictates a new AC; skill drafts it in business form and runs a one-question mini-batch on it). Dropping / OQ-migrating the **last AC of a retained §4 user story** fires the use-case floor below (regenerate an AC for that US).
-- **NFR row** (§6) — Approve / Edit (change the number or measurement) / Save-as-OQ (number is TBD, owner+due mandatory). A bare adjective («fast») is never Approvable — force a number or an OQ.
-- **KPI** (§7) — Approve / Edit / Drop. baseline=TBD forces an inline measurement plan or an OQ.
+- **NFR row** (§6) — Approve / Edit (change the number or measurement) / Save-as-OQ (number is TBD, owner+due mandatory) / Drop (no replacement). A bare adjective («fast») is never Approvable — force a number or an OQ.
+- **KPI** (§7) — Approve / Edit / Save-as-OQ / Drop. baseline=TBD forces an inline measurement plan or an OQ; if a Drop leaves fewer than 3 KPIs, regenerate one from a remaining RICE driver.
 
 ## Per-skill gate — §5 coverage floors (two, both re-checked after every resolution)
 
@@ -30,6 +30,8 @@ After every §5 resolution, re-check **both** floors below (OQ-migrated AC do NO
 Owner + due are **mandatory** — skill issues a follow-up `AskUserQuestion` immediately after the user picks `Save-as-OQ` to capture both. Missing either downgrades to `Drop` with an explicit warning.
 
 ## Edits-log schema (create-prd specifics)
+
+This schema replaces the shared one in `_shared/socratic-loop.md` for create-prd (`item_id` instead of `decision_id`, plus the `add` action); the critic prompt expects these fields.
 
 ```
 {item_id:    "US-06" | "AC-04" | "NFR-row-2" | "KPI-01",

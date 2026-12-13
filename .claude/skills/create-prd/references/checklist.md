@@ -1,6 +1,6 @@
 # create-prd — Definition of Done + Anti-patterns
 
-Used at the end of Protocol step 7. The SKILL.md `## Definition of Done` keeps the hardest-hitting non-negotiables inline; the full list lives here.
+Used at the end of Protocol step 8. The SKILL.md `## Definition of Done` keeps the hardest-hitting non-negotiables inline; the full list lives here.
 
 ## Definition of Done
 

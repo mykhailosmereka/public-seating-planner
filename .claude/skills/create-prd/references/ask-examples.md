@@ -6,10 +6,12 @@ Notation used below: §N = PRD section N, ¶N = its Nth paragraph; US / AC / NFR
 
 ## Shape
 
-- **Question**: inline the full item content verbatim (US text, AC GWT, NFR row, KPI line, critic finding) + 1 sentence framing the choice.
+- **Question**: inline the full item content verbatim (US text, AC Given/When/Then, NFR row, KPI line, critic finding) + context and what to decide — 3-4 sentences (see «Junior-friendly explanations» below).
 - **Each option**:
-  - `label` — 1-4 words, action-form: «Approve as-is», «Reword», «Drop», «Save as Open Question», «Add another AC», «Override».
-  - `description` — 1 sentence explaining the mechanical next step (no PRD philosophy, no design rationale).
+  - `label` — 1-5 words, action-form: «Approve as-is», «Reword», «Drop», «Save as Open Question», «Add another AC», «Override».
+  - `description` — 3-5 plain sentences: the mechanical next step, what it means, and any hidden trade-off (no PRD philosophy, no design rationale).
+
+The descriptions in the examples below are shortened to show the mechanics; at run time write each one in full, 3-5 sentences.
 
 All four item-types (US / AC / NFR / KPI) share the same 4-state machine. AC has one extra optional 5th option (`Add another AC`). `Cancel` and `Reject` are synonyms for `Drop`.
 
@@ -182,15 +184,14 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
    - **What happens in the PRD, concretely**: which line changes, which later items are affected (renumbering, AC tags reassigned, a KPI without an owner downgraded)
    - **What the option really means**, in plain words without jargon:
      - Not «GWT form» → «the Given/When/Then format: «Given: the owner has a seating plan; When: they press Share; Then: they get a share link»»
-     - Not «AC tagged with US-03 are reassigned or dropped» → «every AC that currently points at US-03 (you can see them in the `AC-NN | US: US-03 | ...` rows) either moves to another US or is deleted along with it — the skill will ask you about each one»
+     - Not «AC tagged with US-03 are reassigned or dropped» → «every AC that currently points at US-03 (you can see them in the `### AC-NN (US-03)` headings) either moves to another US or is deleted along with it — the skill will ask you about each one»
      - Not «cursor pagination» → «handing the client the last ID it has seen»
      - Not «idempotent operation» → «the same action can be run several times with the same result — sharing an already-shared seating plan again does not change the data»
    - **Hidden trade-off** — if the option has a consequence a PM or junior might not see (e.g. «Drop on US-03 deletes 4 more AC; all of them belong to the core flow»), say it **directly in the description**
 
 ### Forbidden
 
-- Terse labels («Approve as-is», «Reword», «Drop»)
-- One-line descriptions
+- A bare label with a one-line description («Approve as-is» — «Skill keeps the item.»); a short label is fine, a short description is not
 - Technical terms without an explanation (GWT, cursor, idempotent, NFR, SLA, RPO/RTO, etc.)
 - Trade-offs hidden in a follow-up
 
@@ -205,7 +206,7 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
 
 ```
 - label: "Accept US-03 as is"
-  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (owner), the intent (share a seating plan) and the outcome (attendees find their seat) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `US: US-03` tag in the AC table) stay valid. If the «owner» role in idea-brief §13 Recommendation turns out to be outdated, the step-8 critic raises it as strategic-vector drift."
+  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (owner), the intent (share a seating plan) and the outcome (attendees find their seat) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `(US-03)` tag in the AC heading) stay valid. If the «owner» role in idea-brief §13 Recommendation turns out to be outdated, the step-8 critic raises it as strategic-vector drift."
 ```
 
 ### Why
