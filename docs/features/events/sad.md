@@ -327,29 +327,37 @@ ADR files live under `docs/features/events/adr/NNNN-<title>.md`; numbering conti
 
 ## 10. Quality requirements
 
-<!-- 🎯 Навіщо: ДЕРЕВО ЯКОСТЕЙ (Quality Tree) — беремо мету з §1 і розкладаємо на          -->
-<!--           конкретні листя: тести, метрики, конфіги, drill-и. ⭐ Без §10 §1 — це       -->
-<!--           маніфест. З §10 кожна декларація мапиться на щось, ЩО МОЖНА ДОВЕСТИ.        -->
-<!-- 📋 Що писати: на кожну якість з §1 — When / Then / How verify. Числа з PRD §6 NFR     -->
-<!--           ДОСЛІВНО (не округлюй p95 ≤250мс до ≤300мс — це F6-помилка критика).        -->
-<!-- 📌 Приклад: «p95 ≤500 мс на UPDATE блоку, перевіримо k6 load test 100 req/s».        -->
+QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 targets. Quoted numbers are verbatim from PRD §6.
 
-Each top-3 goal from §1 expanded into a full scenario:
+**QG-1. Privacy of owned events** (AC-21, AC-22; PRD §6.1)
+- **When:** account B opens, changes or deletes an event owned by account A, or an event that was deleted; or another module asks `IEventAccess` about A's event for account B.
+- **Then:** B gets the same 404 ProblemDetails (and the same `NotFound` verdict) as for an id that never existed, and nothing changes; A gets `Allowed`. Event names and venues never appear in logs, traces, metric tags, error details or integration events.
+- **How verify:** per-slice integration tests on real PostgreSQL (`tests/SeatingPlanner.Modules.Events.Tests`, Testcontainers) asserting the not-yours and deleted responses equal the never-existed response; `IEventAccess` tests for every result in both modes; a capturing-logger test that a create, edit and delete write no name or venue to log output.
 
-**QG-1. <quality attribute>**
-- **When:** <trigger condition>
-- **Then:** <expected behavior with numbers from PRD NFR>
-- **How verify:** <test / chaos drill / load test / observability>
+**QG-2. Integrity under concurrency** (AC-03, AC-19, AC-20)
+- **When:** an account with no events submits two creates at the same moment; or one owner saves the same name (differing in case or spaces) from two requests at once.
+- **Then:** "0 accounts over the limit; 0 owners with two events of the same name" — exactly one create succeeds, the other is refused with the event-limit message; a bypassed name check ends in the unique index and the same 400 `name`.
+- **How verify:** "automated concurrency test on every build": parallel `CreateEvent` calls on separate connections against real PostgreSQL, asserting one row and one 409; a test that forces the `23505` path and asserts 400 `name`. The "periodic count in production" starts with the first production release (§11).
 
-**QG-2. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**QG-3. Delete completeness** (AC-13, AC-15)
+- **When:** the owner deletes an event that other contexts hold data for.
+- **Then:** "other contexts' data for a deleted event gone within 1 min in ≥ 99.9% of deletes".
+- **How verify:** in this feature, a test that `DeleteEvent` publishes `EventDeleted` exactly once, after the commit, and never on a 404; each consumer's handler and its idempotency are tested in that consumer's feature. The "periodic check for data whose event no longer exists" starts with the outbox and the first production release (§4 choice 4, §11).
 
-**QG-3. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**QG-4. Server latency**
+- **When:** an owner creates, edits or deletes an event; or opens the event list or hub as an owner with up to 50 events.
+- **Then:** p95 "≤ 300 ms" for create / edit / delete; p95 "≤ 200 ms for an owner with up to 50 events" for list and hub.
+- **How verify:** "server request-duration metric per operation": `http.server.request.duration` p95 per route in the Aspire dashboard, from a pre-release run against an owner seeded with 50 events.
+
+**QG-5. Time to interactive, create screen**
+- **When:** a new account opens the create screen for the first time.
+- **Then:** interactive in "≤ 2 s on a mid-range phone over 4G".
+- **How verify:** "lab run in CI or before release": a Lighthouse lab run (Apache-2.0, dev-only) with the mobile preset (throttled 4G and CPU) against the production build, before release.
+
+**QG-6. Accessibility**
+- **When:** the create, edit, delete and hub flows are used with a keyboard only, and their screens are scanned.
+- **Then:** "fully keyboard-operable; 0 critical automated accessibility violations".
+- **How verify:** "automated accessibility check in CI": keyboard-only user-event tests and an axe-core scan (MPL-2.0, unmodified) in the Vitest component tests of `features/events` and the event pages, run by the frontend CI job.
 
 ## 11. Risks and technical debt
 
