@@ -134,49 +134,65 @@ Each tactical decision in later sections should be traceable to one of these str
 
 ## 5. Building block view
 
-<!-- 🎯 Навіщо: ВНУТРІШНЯ ДЕКОМПОЗИЦІЯ — модулі, контейнери, БД. Статична топологія:   -->
-<!--           хто з ким може говорити. Без §5 §6 (сценарії) не має словника учасників. -->
-<!-- 📋 Що писати: 1 абзац про стиль (шари/гексагональна/clean/на подіях) +            -->
-<!--           дерево папок + Mermaid C4Container.                                       -->
-<!-- 📌 ОДИН Container на кожну оголошену target_surface (frontmatter): fullstack        -->
-<!--           [backend-service, web-frontend] = backend-API container + web/SPA container; -->
-<!--           [backend-service, mobile-app] = API + mobile app. Container(web, …) нижче — -->
-<!--           лише приклад однієї поверхні; додай/заміни під оголошене у §4. → _shared/surfaces.md -->
-<!-- 📌 Приклад: «web-app, content-api, media-worker, postgres, s3, cdn».                -->
-
-<One paragraph: layered / hexagonal / clean / event-driven. Why.>
+**Style.** Vertical slices inside the modular monolith (project ADR-0001, ADR-0002): the **existing Events module is extended**, one folder per use case, each slice with its own request/response records and `internal HandleAsync`. Every slice filters by id **and** the owner from `ICurrentAccount`; the internal `IEventAccess` implementation reuses that same check, so Events has one owner rule (§4 choice 3). The SPA side follows ADR-0006 (features never import each other; pages compose them) and ADR-0009 (React Router, TanStack Query).
 
 **Internal decomposition:**
 
 ```
-<e.g. internal/modules/goals/>
-├── domain/       <entities + sentinel errors>
-├── app/          <use cases / services>
-├── infra/        <repository + outbox impl>
-├── ports/        <HTTP handlers, DTOs, error mapping>
-└── module.go     <self-wiring>
+src/SeatingPlanner.Modules.Events/
+├── EventsModule.cs                 Add/Map; the /api/events group requires an authenticated caller
+├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?); name 3–100 after trim, venue ≤ 200
+├── Features/CreateEvent/           changed: owner from ICurrentAccount, limit lock + count (ADR-0010), name unique per owner
+├── Features/GetEvents/             changed: owner filter, three-band order with the client's date, limit + count in the response
+├── Features/GetEvent/              changed: owner filter (the hub's data)
+├── Features/UpdateEventDetails/    new: replaces name, date and venue together (last save wins, §8)
+├── Features/DeleteEvent/           new: hard delete, then EventDeleted
+├── Access/EventAccess.cs           internal IEventAccess: same id + owner check as the slices
+├── Limits/FixedEventLimit.cs       internal IEventLimit: returns 1 (ADR-0010)
+└── Persistence/                    unique index (OwnerId, lower(Name)); migration; dev seed
+src/SeatingPlanner.Modules.Events.Contracts/   (+ ProjectReference to SeatingPlanner.Shared)
+├── IEventAccess.cs, EventAccessMode.cs (Read, Write), EventAccessResult.cs (Allowed, NotFound, ReadOnly)
+└── IntegrationEvents/EventDeleted.cs, EventLimitReached.cs
+src/frontend/apps/web/src/
+├── features/events/                api.ts, query and mutation hooks, CreateEventForm, EventList,
+│                                   EventDetailsForm, DeleteEventDialog (+ co-located tests)
+├── pages/                          LandingPage, EventsPage, CreateEventPage, EventHubPage
+│                                   (event details + coming-soon entries for attendees and seating plans)
+├── App.tsx                         routes (ADR-0009)
+└── main.tsx                        QueryClientProvider
 ```
+
+**Shape decisions (inline):**
+- **No `Status` column yet.** Archive is a non-goal (PRD §3); the archive feature adds the column and its migration.
+- **`EventAccessResult.ReadOnly` is defined now** (project ADR-0007) but not returned until archive exists, so consumers map all three results from day one.
+- **One update slice** replaces name, date and venue together; clearing the date or venue sends an empty value (AC-05, AC-08).
+- **Typed-name delete confirmation is UI-only.** The API's delete takes no name; the confirmation protects the owner from a misclick, ownership already protects the event. A future mobile client builds the same dialog.
+- **Dev seed keeps its five events**, now owned by `DevelopmentAccount.Id` and given dates that cover every band of the list order (undated, upcoming, today, past), so the list can be tried in Development. The seed also adds one event owned by a second fixed account, which the Development sign-in never sees, so "not found" for another owner's event (AC-21) can be tried by opening its id. Consequence: the Development account starts over its own event limit, so create shows as unavailable there until seeded events are deleted; the seed re-adds missing seed rows on every start, bypassing the limit, so deleted seed events come back after a restart. The migration gives existing stub rows the Development account as owner (Development-only data).
+- **List order** (AC-09): the server sorts in SQL using the calendar date the client sends with the list request (the SPA sends its local date), falling back to the server's UTC date when none is sent. A client's date only reorders its own events.
+- **Limit up front** (AC-18): the list response carries the limit and the owner's current count; the landing page reads the same list to choose create or list (AC-16, AC-17).
 
 **C4 Container (L2):**
 
 ```mermaid
 C4Container
-    title <system> — Containers
+    title Events feature — Containers
 
-    Person(user, "<User>")
+    Person(account, "Account (owner of its events)", "Creates, lists, opens, edits and deletes its events")
 
-    Container_Boundary(boundary, "<Our System>") {
-        Container(web, "<Web/API container>", "<technology>", "<purpose>")
-        Container(svc, "<Service container>", "<technology>", "<purpose>")
-        ContainerDb(db, "<DB>", "<technology>", "<purpose>")
+    Container_Boundary(sp, "SeatingPlanner") {
+        Container(spa, "webfrontend", "React 19, Vite, React Router, TanStack Query", "Events screens: landing, list, create, hub, edit, delete confirmation")
+        Container(server, "Server: Events API", "ASP.NET Core minimal APIs", "Events module under /api/events, IEventAccess for other modules, integration-event dispatcher")
+        Container(modules, "Other context modules", "ASP.NET Core, same Server process", "Attendees today, Seating Plans and Seating Assistant later: ask the verdict, handle EventDeleted")
+        Container(migrations, "MigrationService", ".NET worker", "Applies the events schema migration, seeds Development data, exits")
+        ContainerDb(db, "seatingplannerdb", "PostgreSQL 18", "Schema events: Events table, unique per owner name, advisory lock per owner")
     }
 
-    System_Ext(ext, "<External>", "<purpose>")
-
-    Rel(user, web, "<interaction>", "<protocol>")
-    Rel(web, svc, "<service calls>")
-    Rel(svc, db, "<reads/writes>", "<driver>")
-    Rel(svc, ext, "<emits>", "<protocol>")
+    Rel(account, spa, "Uses", "HTTPS")
+    Rel(spa, server, "Calls /api/events", "JSON over HTTPS")
+    Rel(server, db, "Reads and writes events, takes the limit lock", "EF Core, Npgsql")
+    Rel(modules, server, "Asks may this account see or change this event", "in-process IEventAccess")
+    Rel(server, modules, "Delivers EventDeleted", "in-memory channel")
+    Rel(migrations, db, "Migrates and seeds", "EF Core")
 ```
 
 ## 6. Runtime view
