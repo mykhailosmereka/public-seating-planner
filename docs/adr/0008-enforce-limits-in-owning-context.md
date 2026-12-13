@@ -54,3 +54,7 @@ Option 2 lets a free tier go over its limit. Option 3 adds a table per limit tha
 ## Links
 
 - `docs/bc-map.md` § Subscriptions; ADR-0004; `.claude/rules/events.md`, `.claude/rules/attendees.md`
+
+## Amendments
+
+- 2026-12-13 — Events enforces a fixed event limit of 1 before Subscriptions exists, with this ADR's advisory-lock mechanism; the "no limit until Subscriptions" rule no longer applies to events. See [events ADR-0010](../features/events/adr/0010-fixed-event-limit-in-events-under-advisory-lock.md). Other contexts' limits are unchanged.
