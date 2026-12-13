@@ -204,6 +204,8 @@ C4Container
 
 Participants are the §5 containers: `webfrontend`, `Server: Events API`, `seatingplannerdb`, `Other context modules`.
 
+The `###` flows added by complete-sequence-diagrams use generic participants instead: `<user>` (the account or owner), `<ui>` (the SPA), `<service>` (the Events module, or a consuming context's module where labelled), `<data-store>`, `<client>` (another context's module) and `<message-bus>` (the in-memory integration-event channel). Every persist or read note is a hint for the data model's indexes.
+
 **Critical flow 1: create an event within the limit (AC-01, AC-02, AC-03, AC-19, AC-20)**
 
 ```mermaid
@@ -241,6 +243,123 @@ sequenceDiagram
 
 The second of two simultaneous creates waits on the advisory lock, then counts the first one's event and is refused with the event-limit message (AC-20).
 
+### Edit event details
+
+US-02, US-08: AC-02, AC-03 (rename), AC-04 to AC-08, AC-07b, AC-21 (change).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: the owner has the event hub open, with the details and the version it last read
+    U->>UI: changes the name, date or venue (an empty date or venue clears it) and saves
+    UI->>S: update details with name, date, venue and the version last read
+    S->>S: count the edit against the account's per-minute edit budget
+    alt more than 10 edits by this account in the current minute
+        S-->>UI: refused, too many edits
+        UI-->>U: try again shortly, nothing saved
+    else within the edit budget
+        S->>S: trim and check the name is 3 to 100 characters and the venue at most 200
+        Note over S: a past date is accepted, the date is one calendar day with no time
+        alt name or venue invalid
+            S-->>UI: refused, keyed to the name or the venue
+            UI-->>U: message next to the field, nothing saved
+        else input valid
+            S->>D: load the event where id and owner match, and look for another of the owner's events with the same name ignoring case
+            D-->>S: the event or nothing, and any same-name event
+            alt no event for this id and owner
+                S-->>UI: not found, same as an event that never existed
+                UI-->>U: event not found, nothing changed
+            else another event of this owner has the same name
+                S-->>UI: refused, you already have an event with this name
+                UI-->>U: message next to the name, nothing saved
+            else event found and name free
+                S->>D: save name, date and venue only if the row still has the version the client read
+                Note over S,D: persists Event (name, date, venue, new version), unique per owner and lower-cased name
+                alt row version differs from the one the client read
+                    D-->>S: version conflict, nothing saved
+                    S-->>UI: refused as stale
+                    UI->>S: reload the event
+                    S-->>UI: the latest details and version
+                    UI-->>U: event was changed elsewhere, shows the latest details
+                else same name committed by a racing request
+                    D-->>S: unique-name violation, nothing saved
+                    S-->>UI: refused, you already have an event with this name
+                    UI-->>U: message next to the name
+                else saved
+                    D-->>S: committed with a new version
+                    S-->>UI: updated details and new version
+                    UI->>UI: refresh the cached event list and hub
+                    UI-->>U: hub and list show the new details, or Date not set and Venue not set when cleared
+                end
+            end
+        end
+    end
+    Note over U,UI: Postcondition: the details are saved and shown everywhere, or nothing is saved and the owner sees why
+```
+
+### View the event list
+
+US-03, US-07: AC-09, AC-10, AC-18.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: the account is signed in
+    U->>UI: opens the event list
+    UI->>S: list my events with today's local calendar date
+    Note over UI,S: without a client date the service uses its own UTC date
+    S->>D: read the owner's events, undated first by name, then upcoming from the given date nearest first, then past most recent first, same date by name
+    Note over S,D: reads Event by owner, sorted by date and name, today counts as upcoming (informs data-model indexes)
+    D-->>S: the owner's events
+    S->>S: add the event limit and the owner's current count
+    S-->>UI: events with name, date and venue, plus the limit and the count
+    UI-->>U: each row shows its date and venue, or Date not set and Venue not set
+    alt count has reached the limit
+        UI-->>U: create shown as unavailable before anything is entered, the Free tier allows 1 event and deleting the existing event frees its place
+    else under the limit
+        UI-->>U: create is offered
+    end
+    Note over U,UI: Postcondition: nothing changed
+```
+
+### Open the event hub
+
+US-04, US-08: AC-11, AC-21 (open by link).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: the account is signed in and has an event id, from its list or from a link
+    U->>UI: opens an event from the list or by link
+    UI->>S: get the event by id
+    S->>D: read the event where id and owner match
+    Note over S,D: reads Event by id and owner (informs data-model indexes)
+    D-->>S: the event, or nothing
+    alt no event for this id and owner (another owner's, deleted or never existed)
+        S-->>UI: not found, the same answer in every case
+        UI-->>U: event not found
+    else the owner's event
+        S-->>UI: name, date, venue and version
+        UI-->>U: hub shows the name, the date and venue or Date not set and Venue not set, and entry points for attendees and seating plans marked coming soon
+    end
+    Note over U,UI: Postcondition: nothing changed
+```
+
 **Critical flow 2: delete an event and announce it (AC-12, AC-13, AC-14, AC-15, AC-21)**
 
 ```mermaid
@@ -273,6 +392,134 @@ sequenceDiagram
 ```
 
 Until the outbox exists (§4 choice 4, §11), an `EventDeleted` still in the channel when the Server stops is lost, and a failing handler is logged, not retried.
+
+### Land on create or the event list
+
+US-06: AC-16, AC-17.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant UI as <ui>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over U,UI: Precondition: the account is signed in
+    U->>UI: opens the app
+    UI->>S: list my events with today's local calendar date
+    S->>D: read the owner's events
+    Note over S,D: reads Event by owner (same read as View the event list)
+    D-->>S: the owner's events
+    S-->>UI: events plus the limit and the count
+    alt the account owns no events
+        UI-->>U: lands on create, where only the name is required
+    else the account owns at least one event
+        UI-->>U: lands on the event list, as in View the event list
+    end
+    Note over U,UI: Postcondition: nothing changed
+```
+
+### Access verdict for other contexts
+
+US-08: AC-22. Service-level: another context's module asks, no UI.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as <client>
+    participant S as <service>
+    participant D as <data-store>
+
+    Note over C,S: Precondition: another context's module handles a request about an event for the signed-in account
+    C->>S: may this account read or change this event (event id, account id, mode read or write)
+    S->>D: read the event where id and owner match
+    Note over S,D: same id and owner lookup as the slices (informs data-model indexes)
+    D-->>S: the event, or nothing
+    alt no event for this id and account (another owner's, deleted or never existed)
+        S-->>C: NotFound
+        C->>C: treats the event as not existing and changes nothing
+    else the account owns the event
+        S-->>C: Allowed, in both modes
+        C->>C: goes on with its own read or change
+    end
+    Note over C,S: ReadOnly is defined for archived events but not returned until archive exists
+    Note over C,S: Postcondition: nothing changed in the event
+```
+
+### Cross-cutting: deliver EventDeleted
+
+US-05: the asynchronous side of AC-15 (the publish is in Critical flow 2).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as <service> (publisher)
+    participant B as <message-bus>
+    participant H as <service> (consuming context)
+    participant D as <data-store>
+
+    Note over P,B: Trigger: an event was deleted and the transaction committed
+    P->>B: publish EventDeleted with the event id only
+    B->>H: deliver EventDeleted, one scope per handler
+    H->>H: check idempotency with the event id as key, nothing left for it means nothing to do
+    H->>D: delete this context's data for the event id
+    Note over H,D: removes rows keyed by event id (informs data-model indexes on event id)
+    D-->>H: deleted, or nothing to delete
+    Note over H,B: no retry until the outbox exists, a failing handler is logged and traced
+    alt handler fails
+        H-->>B: fails with an error
+        B->>B: log and trace the failure and drop the event (dead-letter arrives with the outbox)
+    else server stops with the event still in the channel
+        Note over P,B: the event is lost, accepted until the outbox release gate
+    end
+    Note over P,D: Postcondition: the consuming context holds no data for the deleted event, unless the event was lost or the handler failed
+```
+
+### Coverage: US/AC → flows
+
+| ID | Realized by (§6 heading) | How | Note |
+|---|---|---|---|
+| US-01 | `Critical flow 1: create an event within the limit` | flow | |
+| US-02 | `Edit event details` | flow | |
+| US-03 | `View the event list` | flow | |
+| US-04 | `Open the event hub` | flow | |
+| US-05 | `Critical flow 2: delete an event and announce it`, `Cross-cutting: deliver EventDeleted` | flow | |
+| US-06 | `Land on create or the event list` | flow | |
+| US-07 | `View the event list`, `Critical flow 1: create an event within the limit` | flow | |
+| US-08 | `Open the event hub`, `Edit event details`, `Critical flow 2: delete an event and announce it`, `Access verdict for other contexts` | flow | |
+| AC-01 | `Critical flow 1: create an event within the limit` | flow | |
+| AC-02 | `Critical flow 1: create an event within the limit`, `Edit event details` | branch | `alt name invalid` (create), `alt name or venue invalid` (rename) |
+| AC-03 | `Critical flow 1: create an event within the limit`, `Edit event details` | branch | `else same name already used by this owner` (create), `else another event of this owner has the same name` and `else same name committed by a racing request` (rename) |
+| AC-03b | `Critical flow 1: create an event within the limit` | branch | `else under the limit and name free`: the name is looked up among the caller's own events only |
+| AC-04 | `Edit event details` | branch | `else saved` |
+| AC-05 | `Edit event details` | branch | `else saved`: an empty date clears it, list and hub show Date not set |
+| AC-06 | `Edit event details` | flow | note on the validation step: a past date is accepted, one calendar day with no time |
+| AC-07 | `Edit event details` | branch | `alt name or venue invalid` |
+| AC-07b | `Edit event details` | branch | `alt more than 10 edits by this account in the current minute` |
+| AC-08 | `Edit event details` | branch | `alt row version differs from the one the client read` |
+| AC-09 | `View the event list` | flow | |
+| AC-10 | `View the event list` | flow | |
+| AC-11 | `Open the event hub` | flow | |
+| AC-12 | `Critical flow 2: delete an event and announce it` | flow | |
+| AC-13 | `Critical flow 2: delete an event and announce it` | branch | `else row deleted and committed` |
+| AC-14 | `Critical flow 2: delete an event and announce it` | branch | `alt typed name does not match` |
+| AC-15 | `Critical flow 2: delete an event and announce it`, `Cross-cutting: deliver EventDeleted` | flow | Events' side only; each consuming context's handler ships with that context's feature (§11) |
+| AC-16 | `Land on create or the event list` | branch | `alt the account owns no events` |
+| AC-17 | `Land on create or the event list` | branch | `else the account owns at least one event` |
+| AC-18 | `View the event list` | branch | `alt count has reached the limit` |
+| AC-19 | `Critical flow 1: create an event within the limit` | branch | `alt owner already at the event limit` |
+| AC-20 | `Critical flow 1: create an event within the limit` | branch | `alt owner already at the event limit`, reached by the second create after it waits on the advisory lock |
+| AC-21 | `Open the event hub`, `Edit event details`, `Critical flow 2: delete an event and announce it` | branch | `alt no event for this id and owner` (open, change), `alt no row for this id and owner` (delete) |
+| AC-22 | `Access verdict for other contexts` | flow | |
+
+Coverage: 8/8 user stories · 24/24 ACs — 0 non-runtime N/A.
+
+**Flags:**
+- `Critical flow 1` and `Critical flow 2` are bold labels, not `###` headings, and use the concrete §5 container names. They were left untouched, so converting them to the generic `###` form is a manual edit.
+- `Cross-cutting: deliver EventDeleted` has no retry and no dead-letter until the outbox exists. This is already decided (project ADR-0003, §4 choice 4, §11), so no new ADR is needed. The outbox release gate must add both.
+- Index hints for generate-data-model: Event by owner, sorted by date and name (list, landing, limit count); Event by id and owner (hub, edit, delete, verdict); unique owner + lower-cased name (create, rename); consuming contexts index their rows by event id.
+- No participant outside §5: `<service> (consuming context)` and `<client>` are the §5 "Other context modules".
 
 ## 7. Deployment view
 
