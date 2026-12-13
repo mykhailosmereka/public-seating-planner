@@ -31,7 +31,7 @@ leak rule). Run the canonical F1–F6 probes:
 - ≤7 findings, highest-impact first (F4 > F1 > F3 > F2 > F6 > F5). For F5/F6 list every gap/hit.
 - Do NOT challenge Approved decisions unless a logged edit/drop/defer or a later section makes them incoherent.
 - No preamble, no restatement. Bullets only, in the shape:
-  `- **[F{n}] headline** — caused by: <ref>; contradicts: <draft §> + <upstream §>; suggested: <action>.`
+  `- **[F{n} · class name] headline** — caused by: <ref>; contradicts: <draft §> + <upstream §>; suggested: <action>.`
 - If you cannot Read a required upstream file, output `CRITIC_BLOCKED: <reason>` and stop. Do not guess.
 - If the draft is coherent, output `NO_CONTESTED_DECISIONS`.
 

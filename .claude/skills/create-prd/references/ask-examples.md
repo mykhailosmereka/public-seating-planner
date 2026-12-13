@@ -2,6 +2,8 @@
 
 How step 7 (Socratic batch loop) and step 8 (critic resolution) phrase questions and options. The contract from [socratic-loop.md](./socratic-loop.md) and [critic.md](./critic.md) is normative; this file shows the **shape** of the dialogue so options *describe what the skill will do*, not just *what they're labelled*.
 
+Notation used below: §N = PRD section N, ¶N = its Nth paragraph; US / AC / NFR / KPI = user story / acceptance criterion / non-functional requirement / success metric; an Open Question goes to §8 with an owner and a due date; [F1 · …] is a critic finding with its class name (legend in [`../../_shared/critic.md`](../../_shared/critic.md)).
+
 ## Shape
 
 - **Question**: inline the full item content verbatim (US text, AC GWT, NFR row, KPI line, critic finding) + 1 sentence framing the choice.
@@ -33,7 +35,7 @@ After `Save as Open Question`, the follow-up `AskUserQuestion`:
 
 ```
 Question:
-  US-03 is migrating to §8 Open Questions. Provide owner and due (YYYY-MM-DD or stage trigger like "before 6.9"). Both are mandatory — without them the migration downgrades to Drop.
+  US-03 is migrating to §8 Open Questions. Provide owner and due (YYYY-MM-DD or stage trigger like "before /sdlc:architecture-design"). Both are mandatory — without them the migration downgrades to Drop.
 
 Options:
   - label: "Provide owner + due"
@@ -44,7 +46,7 @@ Options:
 
 ## Acceptance-criterion validation (step 7)
 
-The skill first renders the full proposed AC list (7a), then issues one question per AC (7b):
+The skill first renders the full proposed AC list (step 7a: show the whole list), then issues one question per AC (step 7b: one question per item):
 
 ```
 Question:
@@ -58,7 +60,7 @@ Question:
 Options:
   - label: "Approve as-is"
     description: "Skill keeps AC-04 verbatim in §5 and moves to the next AC."
-  - label: "Reword GWT"
+  - label: "Reword Given/When/Then"
     description: "You type the new Given/When/Then in one go; skill regenerates AC-04 with your wording and asks once more (last call)."
   - label: "Save as Open Question"
     description: "Skill removes AC-04 from §5 and adds «- [ ] AC-04 (text) — is this AC valid? — owner: <you-type>, due: <you-type>» to §8. Skill asks owner+due next. If coverage gate breaks (this was the only domain-invariant AC), skill regenerates a replacement of the same type."
@@ -106,11 +108,11 @@ Options:
     description: "Skill deletes the KPI from §7. No replacement (KPIs are recommended-list with a ≥3 floor; if drop takes count under 3, skill regenerates one extra KPI from a remaining RICE driver)."
 ```
 
-## Critic-finding resolution (step 7.5)
+## Critic-finding resolution (step 8)
 
 ```
 Question:
-  [F1] Approach B drift after US-06 reject — §1 Context ¶3 still cites
+  [F1 · recommendation drift] Approach B drift after US-06 reject — §1 Context ¶3 still cites
   «Approach B: AI seating suggestions with manual fine-tuning», but US-06
   (ask for an AI suggestion) was dropped during Socratic.
   idea-brief §13 names Approach B as the Recommendation.
@@ -128,18 +130,18 @@ Options:
 
 ```
 Question:
-  [F6] AC-02 contains forbidden tokens — line: «When owner calls POST
+  [F6 · implementation leak] AC-02 contains forbidden tokens — line: «When owner calls POST
   /seating-plans/{id}/share, Then API returns 409 with code seating_plan.no_tables».
   Hits: `POST`, `/seating-plans/{id}/share`, `409`, `seating_plan.no_tables`.
   Suggested: rewrite into business form (actor-observable outcome) — the
-  HTTP/error/schema detail moves to stage 09 `sdlc:api-forge`.
+  HTTP/error/schema detail moves to the API-contract stage (`/sdlc:api-forge`).
   How do you want to resolve it?
 
 Options:
   - label: "Rewrite into business form"
     description: "Skill rewrites AC-02 as «When the owner attempts to share the seating plan, Then the system blocks the sharing and names the at-least-one-table invariant», then asks once more on the new wording (last call)."
   - label: "Override"
-    description: "Skill keeps AC-02 unchanged and emits a bullet in §1 ¶4: «AC-02 implementation-leak — overridden by author, rationale: <your reason>». Use this only for a quoted glossary term; technical mapping belongs in stage 09."
+    description: "Skill keeps AC-02 unchanged and emits a bullet in §1 ¶4: «AC-02 implementation-leak — overridden by author, rationale: <your reason>». Use this only for a quoted glossary term; technical mapping belongs in the API-contract stage (`/sdlc:api-forge`)."
 ```
 
 ## Anti-pattern: terse option labels
@@ -203,7 +205,7 @@ Every `AskUserQuestion` in this skill is phrased so that a **junior developer or
 
 ```
 - label: "Accept US-03 as is"
-  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (owner), the intent (share a seating plan) and the outcome (attendees find their seat) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `US: US-03` tag in the AC table) stay valid. If the «owner» role in idea-brief §13 Recommendation turns out to be outdated, the Phase-8 critic raises it as strategic-vector drift."
+  description: "The skill keeps US-03 verbatim in PRD §4 and moves on to US-04 with no follow-up questions. This means the role (owner), the intent (share a seating plan) and the outcome (attendees find their seat) are fixed as the baseline — later changes only by re-running the skill or editing the file by hand. The AC linked to US-03 (through the `US: US-03` tag in the AC table) stay valid. If the «owner» role in idea-brief §13 Recommendation turns out to be outdated, the step-8 critic raises it as strategic-vector drift."
 ```
 
 ### Why

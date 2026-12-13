@@ -43,6 +43,8 @@ Read the upstream files first. Then probe the draft against the edits-log along 
 
 ### Failure classes (probe each)
 
+Legend — F1 recommendation drift · F2 size creep · F3 dropped-but-critical item · F4 silent edit · F5 coverage gap · F6 implementation leak. Always write a class as code + name, e.g. «[F1 · recommendation drift]».
+
 - **F1 — Vector / recommendation drift.** A choice the upstream artifact committed to (chosen approach, dominant quality goal, recommended option) is silently contradicted by a later section of the draft. Cite the upstream commitment + the contradicting draft line.
 - **F2 — Size-class creep.** `edit`/`add` resolutions introduced new modules / object types / branches that push the feature past its declared size class (see size-matrix). Flag even if the user did not see the size implication.
 - **F3 — Defer vs upstream vector.** For every `drop` / `save_as_oq`, check whether the upstream artifact named that item a critical driver (engagement / availability / performance / adoption / risk). If yes, the defer re-introduces a vector the team judged too important to drop. **Differentiate**: «dropped» (hard removal, gone from the draft) vs «deferred to Open-Questions» (still alive with owner+due, recoverable if the OQ resolves before downstream stages).
@@ -55,7 +57,7 @@ Read the upstream files first. Then probe the draft against the edits-log along 
 A markdown report ≤300 words. 0–7 findings. If 0 findings, output literally `NO_CONTESTED_DECISIONS`. Otherwise one bullet per finding:
 
 ```
-- **[F{n}] {one-line headline}** — caused by: {edits-log ref or draft-line ref}; contradicts: {draft §ref + upstream §ref / glossary line / ADR}; suggested: {concrete action}.
+- **[F{n} · {class name}] {one-line headline}** — caused by: {edits-log ref or draft-line ref}; contradicts: {draft §ref + upstream §ref / glossary line / ADR}; suggested: {concrete action}.
 ```
 
 For F5/F6, list every gap/hit — one bullet each. **Cite-mode is required**: every finding cites at least one draft location AND at least one upstream location. An uncited finding is invalid — drop it rather than ship it.

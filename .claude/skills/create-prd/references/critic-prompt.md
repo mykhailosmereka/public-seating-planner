@@ -89,7 +89,7 @@ NO_CONTESTED_DECISIONS
 Otherwise, one bullet per finding:
 
 ```
-- **[F{n}] {one-line headline}** — caused by: {edits-log ref or draft-line ref}; contradicts: {draft §ref + upstream §ref / glossary line}; suggested: {concrete action}.
+- **[F{n} · {class name}] {one-line headline}** — caused by: {edits-log ref or draft-line ref}; contradicts: {draft §ref + upstream §ref / glossary line}; suggested: {concrete action}.
 ```
 
 For F5/F6, list every gap/hit — one bullet each.

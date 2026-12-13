@@ -41,7 +41,7 @@ If a question reads like a config dump or a spec excerpt, it's wrong. Write it a
 
 ## Language
 
-- **Plain English throughout** — labels + descriptions. Technical identifiers stay in their original form (ADR, JSONB, JWT, UUID, FK, OpenAPI) — they are names. The *actions* are plain words («Accept», «Edit», «Move to §11 OQ», «Delete»).
+- **Plain English throughout** — labels + descriptions. Technical identifiers stay in their original form (ADR, JSONB, JWT, UUID, FK, OpenAPI) — they are names. The *actions* are plain words («Accept», «Edit», «Move to §11 Open Questions», «Delete»).
 - Glossary roles and domain-invariant **names** (natural-language phrases like «one seat per attendee») are allowed — they are business terms.
 
 ## Forbidden
