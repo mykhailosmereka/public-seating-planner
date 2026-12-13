@@ -72,34 +72,45 @@ Source: [`docs/architecture-map.md`](../../architecture-map.md) § Stack (reflec
 
 ## 3. Context and scope
 
-<!-- 🎯 Навіщо: малює КОРДОН СИСТЕМИ — хто з нею говорить ззовні, де закінчується зона довіри. -->
-<!--           Без §3 §5 і §8 (авторизація) розпливаються — неясно, що «всередині», а що «зовні». -->
-<!-- 📋 Що писати: 2-3 речення бізнес-контексту + таблиця зовнішніх систем + Mermaid C4Context. -->
-<!-- 📌 Приклад: «зовнішні — нема (свідома відмова від third-party у v1)» — це теж рішення.   -->
-<!-- Кордон довіри (trust boundary) — лінія, за якою ти не довіряєш даним без перевірки.       -->
-
-<Business context in 2-3 sentences. What the system does for whom.>
+SeatingPlanner lets an account plan seating for its occasions; the Events context holds the occasion itself: its owner, name, optional date and venue, and the limit on how many an account may hold. This feature draws the trust boundary around the **owner**: only the account that created an event can reach it, through the SPA or through any other context, and every other context depends on Events' answer instead of applying the owner rule itself (project ADR-0007). Deleting an event crosses the boundary the other way: Events announces it and each context removes its own data.
 
 **External systems (in / out):**
 
 | Actor or system | Type | Interaction |
 |---|---|---|
-| <e.g. IC> | Person | Creates goals, adds checkpoints |
-| <e.g. notification-service> | System (internal) | Receives cron registration |
-| <e.g. Identity Provider> | System (external) | Provides JWT tokens |
+| account / owner | Person | Creates, lists, opens, edits and deletes its events in the SPA (one person; "owner" is the account in relation to an event it created) |
+| Attendees context | System (internal, exists) | Will ask Events for the access verdict before reading or changing an event's attendee list; will consume `EventDeleted`. Neither is wired in this feature (PRD §6.1 known gap) |
+| Seating Plans context | System (internal, planned) | Same verdict + `EventDeleted`; its share links stop showing a deleted event's plan (AC-15) |
+| Seating Assistant context | System (internal, planned) | Same verdict + `EventDeleted` |
+| Subscriptions context | System (internal, planned) | Will own the event limit; until it exists the limit is fixed at 1 inside Events (PRD §1 override, §4) |
+| Amazon Cognito | System (external, planned) | Will sign the account in (JWT, ADR-0005); in Development a fixed account is signed in instead |
+
+Trust boundary: the Server trusts only the account from `ICurrentAccount`; event ids, names and venues from the client are untrusted input (owner never taken from the request; name and venue always rendered as plain text).
 
 **C4 Context (L1):**
 
 ```mermaid
 C4Context
-    title <system> — System Context
+    title Events feature — System Context
 
-    Person(user, "<User>", "<role + intent>")
-    System(system, "<Our System>", "<one-sentence description>")
-    System_Ext(ext, "<External system>", "<one-sentence description>")
+    Person(account, "Account (owner of its events)", "Creates an event by name, fills in date and venue later, edits, lists and deletes its events")
 
-    Rel(user, system, "<interaction>", "<protocol>")
-    Rel(system, ext, "<interaction>", "<protocol>")
+    System(events, "SeatingPlanner — Events", "Owned events, event limit, access verdict for other contexts, deletion announcements")
+    System(attendees, "Attendees context", "Attendee list per event; exists, not yet gated by the verdict")
+    System(seating, "Seating Plans context", "Planned: seating plans and share links per event")
+    System(assistant, "Seating Assistant context", "Planned: seating suggestions per event")
+    System(subscriptions, "Subscriptions context", "Planned: owns tier limits; not used yet")
+    System_Ext(cognito, "Amazon Cognito", "Planned sign-in and JWTs; Development signs in a fixed account")
+
+    Rel(account, events, "Creates, views, edits, deletes events", "HTTPS, SPA")
+    Rel(account, cognito, "Signs in (later)", "Hosted UI, PKCE")
+    Rel(attendees, events, "Asks may this account see or change this event", "in-process contract")
+    Rel(seating, events, "Asks the access verdict", "in-process contract")
+    Rel(assistant, events, "Asks the access verdict", "in-process contract")
+    Rel(events, attendees, "Announces EventDeleted", "integration event")
+    Rel(events, seating, "Announces EventDeleted", "integration event")
+    Rel(events, assistant, "Announces EventDeleted", "integration event")
+    Rel(events, subscriptions, "Will read the event limit (later)", "in-process contract")
 ```
 
 ## 4. Solution strategy
