@@ -306,17 +306,24 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 
 ## 9. Architecture decisions
 
-<!-- 🎯 Навіщо: ЗВОРОТНИЙ ІНДЕКС на папку adr/. `ls adr/` дає файли, §9 дає семантику —    -->
-<!--           чому вони існують, до якого зрізу SAD привʼязані, у якому статусі.           -->
-<!-- 📋 Що писати: таблиця з 4 колонками. Один рядок на ADR. Mixed status — це OK.         -->
-<!-- 📌 Приклад: «0001 | Зберігати урок як таблицю блоків | Accepted | §4».                -->
-
 | # | Title | Status | Section |
 |---|---|---|---|
-| <NNNN> | <imperative — e.g. "Use sliding window for rate limiting"> | Accepted | §<N> |
-| <NNNN> | <imperative — e.g. "Co-locate outbox worker in API process"> | Accepted | §<N> |
+| [0009](adr/0009-react-router-and-tanstack-query-in-the-spa.md) | Route the SPA with React Router and load server data with TanStack Query | Accepted | §4 |
+| [0010](adr/0010-fixed-event-limit-in-events-under-advisory-lock.md) | Enforce a fixed event limit of 1 inside Events under an advisory lock until Subscriptions exists | Accepted | §4 |
+| [0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) | Rate-limit event edits per account with ASP.NET Core's built-in fixed-window limiter | Accepted | §8 |
 
-ADR files live under `docs/features/<slug>/adr/NNNN-<title>.md`.
+ADR files live under `docs/features/events/adr/NNNN-<title>.md`; numbering continues the project sequence (`docs/adr/0001`–`0008`).
+
+**Project ADRs this feature applies without a new record** (the decisions above are the only new ones; three ADRs is below the usual 5–12 for an M feature because the foundation ADRs already cover most of the design):
+
+| Project ADR | Applied as | Section |
+|---|---|---|
+| [0001](../../adr/0001-modular-monolith-dotnet-aspire-react-postgres.md) | Target surfaces `[backend-service, web-frontend]`; SPA | §4 |
+| [0003](../../adr/0003-in-process-integration-events.md) | `EventDeleted` over the in-memory channel; the outbox is a release gate before production | §4, §6 |
+| [0004](../../adr/0004-schema-per-module-ef-core.md) | Unique index `(OwnerId, lower(Name))`; `xmin` on `Event` | §5, §8 |
+| [0005](../../adr/0005-jwt-bearer-auth-current-account.md) | Owner from `ICurrentAccount`; Development-only release | §2, §8 |
+| [0007](../../adr/0007-event-access-verdict.md) | `IEventAccess` implemented in this feature | §4, §5 |
+| [0008](../../adr/0008-enforce-limits-in-owning-context.md) | Amended by ADR-0010 for events | §4 |
 
 ## 10. Quality requirements
 
