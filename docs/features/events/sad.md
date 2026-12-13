@@ -6,7 +6,7 @@ updated_at: "2026-12-13"
 feature_size: M
 stage: "04-05"
 ticket: ""
-target_surfaces: []  # filled in §4 — subset of: backend-service | web-frontend | mobile-app | desktop-app | cli | worker | library-sdk. Read (never re-derived) by api-forge/complete-sequence-diagrams/break-tasks/plan-tests/review-feature → _shared/surfaces.md
+target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-derived) by api-forge, complete-sequence-diagrams, break-tasks, plan-tests, review-feature
 ---
 
 # Software Architecture Document — events
@@ -115,28 +115,20 @@ C4Context
 
 ## 4. Solution strategy
 
-<!-- 🎯 Навіщо: 3-4 СТРАТЕГІЧНІ СТОВПИ, з яких потім ростуть усі ADR. Без §4 кожен ADR    -->
-<!--           виглядає випадковим — нема зонтика. ⭐ Найгустіша секція — тут ADR-gate    -->
-<!--           спрацьовує майже завжди (рішення незворотні + мульти-модульні).            -->
-<!-- 📋 Що писати: спершу Target surface(s), потім 3-4 стратегічні вибори.                -->
-<!--           На кожен — заголовок + 2-3 речення rationale.                              -->
-<!-- 📌 ПЕРШЕ рішення §4 — Target surface(s): ЩО САМЕ будуємо. Записується у frontmatter   -->
-<!--           target_surfaces: [...] і гейтить §5 (один контейнер на поверхню) + усі       -->
-<!--           наступні стадії. Деривиться з PRD §1 «для кого» + §4 ролей. → _shared/surfaces.md -->
-<!-- 📌 Приклад: «Зберігати урок як таблицю блоків» — стовп, з якого виросло ADR-0001.    -->
+**Target surface(s) (the first decision — what's being built):** `[backend-service, web-frontend]`
 
-**Target surface(s) (the first decision — what's being built):** `<e.g. [backend-service, web-frontend]>`
-<!-- Mirror this list into the frontmatter `target_surfaces`. For each declared UI surface          -->
-<!-- (web-frontend / mobile-app / desktop-app) add a UI-architecture choice below (web → SSR/SPA/   -->
-<!-- hybrid; mobile → native/cross-platform). Multi-surface is usually an ADR (multi-module +       -->
-<!-- irreversible). The UI reuses the repo's existing design system / components / tokens from       -->
-<!-- architecture-map.md §Frontend — it does not design greenfield. → _shared/surfaces.md           -->
+- `backend-service` — the Events module's API under `/api/events` in the existing Server, plus its in-process contract for other contexts (`SeatingPlanner.Modules.Events.Contracts`). A mobile app later uses the same API (project ADR-0001).
+- `web-frontend` — screens in the existing SPA `webfrontend`, built from `@workspace/ui` (shadcn/ui, `base-nova`) components and the theme tokens in `packages/ui/src/styles/globals.css`; new primitives are added with `pnpm dlx shadcn@latest add`, never hand-rolled.
+- Inline (no ADR): both containers already exist and project ADR-0001 fixed "monolith + React SPA, mobile reuses the API".
+
+Feature ADRs live in `docs/features/events/adr/` and continue the project's numbering (0009+), so an ADR number is never ambiguous.
 
 **Top strategic choices (the seeds for ADRs):**
 
-1. **<e.g. Module isolation through events>** — <2-3 sentences rationale referencing Quality Goals and constraints>.
-2. **<e.g. Single-store persistence (Postgres)>** — <2-3 sentences>.
-3. **<e.g. UI-architecture: SPA consuming the backend API>** — <per declared UI surface; 2-3 sentences>.
+1. **UI architecture: SPA routed with React Router, server data through TanStack Query** — the first multi-screen feature sets the pattern: routes `/` (landing), `/events`, `/events/new`, `/events/:eventId`; feature-owned query and mutation hooks over the `api.ts` wrappers; a mutation invalidates the list and hub queries so they show the latest details (AC-04, AC-05, AC-08, AC-13). The SPA itself is ADR-0001. → [ADR-0009](adr/0009-react-router-and-tanstack-query-in-the-spa.md)
+2. **Event limit fixed at 1 inside Events, enforced under an advisory lock** — one internal `IEventLimit` returns 1; `CreateEvent` locks on the owner, counts and inserts in one transaction, so a double click or two tabs can't go over the limit (QG-2; AC-19, AC-20). The list response carries the limit and count for AC-18. Amends project ADR-0008 and closes PRD §8 OQ #2. → [ADR-0010](adr/0010-fixed-event-limit-in-events-under-advisory-lock.md)
+3. **Ownership enforced in every query, one access verdict for other contexts** — every Events slice loads by id **and** owner (`ICurrentAccount`), so not-yours, deleted and never-existed are the same "not found" (QG-1; AC-21). Other contexts get the same check through `IEventAccess` in `Events.Contracts` (project ADR-0007, implemented in this feature for AC-22). No new ADR: ADR-0005 and ADR-0007 already decide it.
+4. **Delete: hard delete, then `EventDeleted` over the in-memory channel; the outbox is a release gate** — Events deletes the row and publishes `EventDeleted(EventId)` after the commit (project ADR-0003). While nothing runs in production, losing an in-flight `EventDeleted` on a crash, or a failing handler that isn't retried, is accepted; the PostgreSQL outbox planned in ADR-0003 must exist before the first production release, because QG-3 (≥ 99.9% within 1 min) and AC-12's "deleted for good" depend on it (§11). No orphan-sweep query. Closes PRD §8 OQ #1. Inline: ADR-0003 already holds the decision; only the release gate is new.
 
 Each tactical decision in later sections should be traceable to one of these strategic seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11 Risks.
 
