@@ -11,7 +11,7 @@ description: >-
   migrations STAGED under docs/features/{slug}/migrations/ (NOT the live migrations/
   tree — implement-tasks promotes them when the feature is actually built) and an
   audit report. Brownfield delta via --mode brownfield; drift-only via --drift-only.
-  Keeps the course's opinionated DB conventions (created_at-only audit, hard delete,
+  Applies opinionated DB conventions (created_at-only audit, hard delete,
   no CHECK/TRIGGER/business-default, SQL-first, timestamp-named idempotent migrations,
   "DB as dumb storage"). Hard-refuse if PRD.md or sad.md is missing. Triggers on
   "data model for {slug}", "schema for {slug}", "generate migrations for {slug}",
@@ -30,10 +30,6 @@ stage: "07"
 # Skill: generate-data-model
 
 End-to-end runner for the persistence cut: data model + migrations + drift check in one pass. Greenfield-first by default; brownfield delta as `--mode brownfield`. Output is **shippable** — full `.up.sql` + `.down.sql`, not a plan — but **staged under `docs/features/<slug>/migrations/`, never written into the live `migrations/` tree.** `implement-tasks` **promotes** the staged pair into the repo's live `migrations/` (with the real timestamp / sequence value the convention assigns at promote-time) only when the feature is actually being built. This is deliberate: `generate-data-model` is a design stage several steps before `implement-tasks`, so a stray `migrate up` (a teammate's loop, CI, a deploy) must not be able to apply a half-designed schema to a real database.
-
-## Why this differs from a pure mirror
-
-Unlike the rest of the SDLC toolkit (which mirrors the upstream pipeline's content under course names), `generate-data-model` is a **deliberate partial mirror**. It **keeps the course's opinionated DB defaults** — `created_at`-only audit columns, hard delete, no `CHECK` / `TRIGGER` / business `DEFAULT`, SQL-first migrations, timestamp-prefixed idempotent filenames, "DB as dumb storage" — and does **not** adopt the upstream stack-agnostic "detect-and-follow the repo's DB philosophy" stance. From the upstream pipeline it borrows only **three** mechanisms: (1) **staged migrations** written to the feature folder and promoted later by `implement-tasks`; (2) a **drift-check** that keeps the data model in sync with PRD + SAD; (3) **reading `docs/architecture-map.md`** as the convention source for where persistence + migrations live. (This divergence is also recorded in the toolkit README / CHANGELOG.)
 
 ## Owner
 
@@ -57,11 +53,11 @@ Backend Lead.
   - If either is missing: STOP, suggest `sdlc:write-prd <slug>` or `sdlc:architecture-design <slug>`.
 - Optional: the sequence diagrams in `sad.md §6` — each `writes/reads <entity>` note is an index candidate (one index per query, justified).
 - Optional: the domain layer (`internal/modules/<...>/domain/*` or stack-equivalent) — drift detection only.
-- **Convention source (borrowed mechanism):** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its §Migrations / persistence section to learn **where** the live `migrations/` tree lives and **which migration tool** the repo uses, instead of re-scanning from scratch. The map gives module layout + migration location; the course's DB defaults below are NOT overridden by it. For **drift detection** specifically, `explorer` still reads the **actual domain layer** (the map gives layout; drift needs the real struct/field source). Re-scan only if the map is absent or stale.
+- **Convention source:** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its §Migrations / persistence section to learn **where** the live `migrations/` tree lives and **which migration tool** the repo uses, instead of re-scanning from scratch. The map gives module layout + migration location; the DB defaults below are NOT overridden by it. For **drift detection** specifically, `explorer` still reads the **actual domain layer** (the map gives layout; drift needs the real struct/field source). Re-scan only if the map is absent or stale.
 
-## Defaults (the opinionated, course-owned set — preserved, NOT detected)
+## Defaults (applied, not detected)
 
-These defaults are baked into the skill and into the baseline `.claude/rules/migrations.md` the skill writes on first run. They are **course-opinionated and intentional** — the skill does NOT defer to a repo's differing DB philosophy. It flags any divergence from the repo's existing convention in the report so the team can decide, but the defaults below are the house style this skill applies.
+These defaults are baked into the skill and into the baseline `.claude/rules/migrations.md` the skill writes on first run. They are **opinionated and intentional** — the skill does NOT defer to a repo's differing DB philosophy. It flags any divergence from the repo's existing convention in the report so the team can decide, but the defaults below are the house style this skill applies.
 
 | Topic | Default | Why |
 |---|---|---|
@@ -87,7 +83,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 2. **Rules bootstrap.** If `.claude/rules/migrations.md` is absent in the repo root, copy [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) → `.claude/rules/migrations.md` and tell the user «I wrote a baseline rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory.
 
-3. **Read the architecture map for migration location (borrowed mechanism — read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its §Migrations / persistence section tells you **where the live `migrations/` tree lives** and **which migration tool** the repo uses (e.g. golang-migrate's transaction-per-file wrapper). This is a **promote-time hint** for `implement-tasks`, not a license to write into the live tree here. The map also gives module layout, saving a re-scan. **The course DB defaults above are NOT overridden by the map** — if the repo's existing convention differs (e.g. it uses sequential filenames or `updated_at`), apply the course defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
+3. **Read the architecture map for migration location (read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its §Migrations / persistence section tells you **where the live `migrations/` tree lives** and **which migration tool** the repo uses (e.g. golang-migrate's transaction-per-file wrapper). This is a **promote-time hint** for `implement-tasks`, not a license to write into the live tree here. The map also gives module layout, saving a re-scan. **The DB defaults above are NOT overridden by the map** — if the repo's existing convention differs (e.g. it uses sequential filenames or `updated_at`), apply the defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
 
 4. **Read prereqs in this order:**
    a. PRD §4 — extract entity candidates from acceptance criteria.
@@ -98,9 +94,9 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 5. **Aggregate roots.** Ask the user (or infer from PRD acceptance criteria): which aggregate roots own what? Lessons aggregate ContentBlocks; Tenant aggregates QuotaConfig. Without explicit aggregates the FK graph turns into a hairball.
 
-6. **PK strategy.** UUID v7 app-side by default (course default). Confirm with the user only if a PRD acceptance criterion demands a different PK (e.g. a lookup slug as PK).
+6. **PK strategy.** UUID v7 app-side by default. Confirm with the user only if a PRD acceptance criterion demands a different PK (e.g. a lookup slug as PK).
 
-7. **Columns + constraints** per entity, applying the course defaults:
+7. **Columns + constraints** per entity, applying the defaults:
    - `VARCHAR(N)` for bounded strings (choose N from PRD validation, e.g. `title: maxLength: 200` → `VARCHAR(200)`); `TEXT` only for long descriptions / URLs.
    - `JSONB` only for opaque payloads (one-line justification in the `Notes` column).
    - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`. **No `updated_at`** unless the entity is genuinely mutable AND the PRD requires it (surface this explicitly — never add `updated_at` silently).
@@ -115,7 +111,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
    - Indexes table with `Query it serves` filled.
    **Validate the `erDiagram` per [`../_shared/mermaid-check.md`](../_shared/mermaid-check.md)** (render-parse with `mmdc` if available, else the structural lint — valid cardinality glyphs + `type name` attribute lines; fix before continuing — never commit a broken diagram).
 
-10. **Generate migration files — STAGED in the feature folder, never the live tree (borrowed mechanism).** Write the pairs into **`docs/features/<slug>/migrations/`** with a **feature-local timestamp-prefixed** name (`<YYYYMMDDhhmmss>_create_<entity>.up.sql` + matching `.down.sql`) that preserves intra-feature order. The SQL is full and shippable and follows every course default (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`); only the **location** differs from a live migration. **Never write into the repo's live `migrations/` tree here.** `implement-tasks` **promotes** these staged pairs into the live `migrations/` (re-stamping the timestamp at promote-time so the live sequence stays correct, in feature-local order) when it runs the migration task. The SQL content rules are unchanged:
+10. **Generate migration files — STAGED in the feature folder, never the live tree.** Write the pairs into **`docs/features/<slug>/migrations/`** with a **feature-local timestamp-prefixed** name (`<YYYYMMDDhhmmss>_create_<entity>.up.sql` + matching `.down.sql`) that preserves intra-feature order. The SQL is full and shippable and follows every default (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`); only the **location** differs from a live migration. **Never write into the repo's live `migrations/` tree here.** `implement-tasks` **promotes** these staged pairs into the live `migrations/` (re-stamping the timestamp at promote-time so the live sequence stays correct, in feature-local order) when it runs the migration task. The SQL content rules are unchanged:
     - **Greenfield (default):** one create-`<entity>` `.up.sql` + `.down.sql` per entity (or per small aggregate). `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` everywhere; `ON CONFLICT DO NOTHING` on seeds.
     - **Brownfield (`--mode brownfield`):** diff vs the parsed existing schema; produce ALTERs only.
     - **Existing-table `CREATE INDEX`:** use `CONCURRENTLY` AND warn that the file must contain only that one statement if your migration tool wraps each file in a transaction (e.g. golang-migrate).
@@ -127,7 +123,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
     - **Test fixtures** → **NOT** in `migrations/`. Generate them in the form the repo uses (factory functions in `internal/testfixtures/<entity>` or stack-equivalent), documented under "Test fixtures" in `data-model.md`.
     - **PII guard (hard):** no real-looking email / name / phone in any seed — use `admin@example.test`, `user-<uuid>@example.test`, `Test User`.
 
-12. **Drift detection (always; `--drift-only` short-circuits to here) — borrowed mechanism, keeping the model in sync with PRD + SAD.** Two checks:
+12. **Drift detection (always; `--drift-only` short-circuits to here) — keeps the model in sync with PRD + SAD.** Two checks:
     - **Schema-vs-source drift:** if the domain layer exists, map each field to a column and report `field-without-column` / `column-without-field` / `type-mismatch` / `nullability-mismatch`; **auto-propose fix migrations** under `docs/features/<slug>/migrations/_drift/` (staged, for the user to review — same staging discipline as the main migrations).
     - **Model-vs-spec drift:** cross-check `data-model.md` against PRD §4 entity acceptance criteria + `sad.md` §6.4 ER — flag any entity/relationship in the PRD/SAD with no table, and any table with no PRD/SAD origin. Record both in the audit report.
 
@@ -136,7 +132,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
     - Phase 2: batched backfill script (ETA + resumability — write a one-page `backfill-<column>.md` companion).
     - Phase 3: drop the old column. Each phase = separate staged migration file = separate PR = separate deploy.
 
-14. **Self-check (4 mandatory, course-owned).** For every staged file:
+14. **Self-check (4 mandatory).** For every staged file:
     - **Naming.** `plural snake_case` tables, `<timestamp>_<verb>_<entity>` filenames.
     - **down.sql reversibility.** Every CREATE has a matching DROP; every ADD COLUMN a DROP COLUMN; every CREATE INDEX a DROP INDEX.
     - **FK indexes.** Every `REFERENCES other_table(id)` has a `CREATE INDEX` on the FK column.
@@ -145,7 +141,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 15. **Audit report** `docs/features/<slug>/_audit/data-model-<date>.md`:
     - **Generated files:** the **staged** migration paths (their `docs/features/<slug>/migrations/<timestamp>_*` paths) + `data-model.md`. State plainly: «migrations are **staged** — not yet in the live `migrations/` tree; `implement-tasks` promotes them (re-stamping the timestamp at promote-time)».
-    - **Convention divergences:** where the course defaults differ from the repo's existing convention (e.g. «your repo uses sequential `000003_*` naming; I wrote timestamps per the course default — see the Defaults table» or «repo has `updated_at` elsewhere; this feature is immutable so I omitted it»).
+    - **Convention divergences:** where the skill's defaults differ from the repo's existing convention (e.g. «your repo uses sequential `000003_*` naming; I wrote timestamps per the default — see the Defaults table» or «repo has `updated_at` elsewhere; this feature is immutable so I omitted it»).
     - **Drift findings:** schema-vs-source (with `_drift/*.sql` proposals) + model-vs-spec.
     - **Breaking changes decomposed:** any 3-step sequence generated.
     - **TBDs:** every `<!-- TBD -->` in `data-model.md` with file:line.
@@ -164,7 +160,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 ## Definition of Done
 
 - `data-model.md` exists with ER + every entity + every index carrying a query justification; the `erDiagram` parses.
-- For every entity/change, a matched `.up.sql` + `.down.sql` pair exists **under `docs/features/<slug>/migrations/`** (staged, timestamp-prefixed names) — **nothing was written into the live `migrations/` tree** (that's `implement-tasks`'s promotion step). The SQL follows the course defaults (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`/business-`DEFAULT`).
+- For every entity/change, a matched `.up.sql` + `.down.sql` pair exists **under `docs/features/<slug>/migrations/`** (staged, timestamp-prefixed names) — **nothing was written into the live `migrations/` tree** (that's `implement-tasks`'s promotion step). The SQL follows the defaults (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`/business-`DEFAULT`).
 - All 4 self-checks pass (naming, down reversibility, FK indexes, forbidden features).
 - Audit report written (with the staged paths + the promote-time note); drift report (schema-vs-source under `_drift/*.sql`, plus model-vs-spec) if drift was detected.
 

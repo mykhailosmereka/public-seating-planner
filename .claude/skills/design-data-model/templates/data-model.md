@@ -31,7 +31,7 @@ erDiagram
 ## Entities
 
 <!-- instruction: one subsection per entity, grouped by aggregate root.
-Course DB defaults apply: UUID v7 PK app-side; created_at only (NO updated_at unless the
+DB defaults apply: UUID v7 PK app-side; created_at only (NO updated_at unless the
 entity is genuinely mutable AND the PRD requires it); hard delete (no deleted_at);
 VARCHAR(N) bounded / TEXT only for URLs+long text; NO CHECK / TRIGGER / business DEFAULT —
 only UNIQUE / NOT NULL / FK / DEFAULT now() / indexes. -->
