@@ -15,8 +15,7 @@ description: >-
   no CHECK/TRIGGER/business-default, SQL-first, timestamp-named idempotent migrations,
   "DB as dumb storage"). Hard-refuse if PRD.md or sad.md is missing. Triggers on
   "data model for {slug}", "schema for {slug}", "generate migrations for {slug}",
-  "DB design + migration", "/sdlc:generate-data-model {slug}", "модель даних для {slug}",
-  "схема для {slug}", "згенеруй міграції".
+  "DB design + migration", "/sdlc:generate-data-model {slug}".
   Triggers: /sdlc:generate-data-model {slug}. Output: docs/features/{slug}/data-model.md
   + staged docs/features/{slug}/migrations/.
 triggers:
@@ -25,9 +24,6 @@ triggers:
   - "schema for"
   - "generate migrations for"
   - "DB design + migration"
-  - "модель даних для"
-  - "схема для"
-  - "згенеруй міграції"
 stage: "07"
 ---
 
