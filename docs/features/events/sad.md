@@ -143,7 +143,7 @@ Each tactical decision in later sections should be traceable to one of these str
 ```
 src/SeatingPlanner.Modules.Events/
 ├── EventsModule.cs                 Add/Map; the /api/events group requires an authenticated caller
-├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?); name 3–100 after trim, venue ≤ 200
+├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?), CreatedOn (UTC); name 3–100 after trim, venue ≤ 200
 ├── Features/CreateEvent/           changed: owner from ICurrentAccount, limit lock + count (ADR-0010), name unique per owner
 ├── Features/GetEvents/             changed: owner filter, three-band order with the client's date, limit + count in the response
 ├── Features/GetEvent/              changed: owner filter (the hub's data)
