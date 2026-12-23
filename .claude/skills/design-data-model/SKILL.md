@@ -4,20 +4,22 @@ model: inherit
 effort: medium
 agents: [explorer]
 description: >-
-  Use to design the data model AND generate the actual forward + rollback
-  migrations in one pass — shippable SQL, not a plan. Greenfield-first: reads
-  PRD §4 (entity acceptance criteria) + sad.md §6.4 ER + the sequence diagrams,
-  then writes docs/features/{slug}/data-model.md plus paired *.up.sql / *.down.sql
-  migrations STAGED under docs/features/{slug}/migrations/ (NOT the live migrations/
-  tree — implement-tasks promotes them when the feature is actually built) and an
-  audit report. Brownfield delta via --mode brownfield; drift-only via --drift-only.
-  Applies opinionated DB conventions (created_at-only audit, hard delete,
-  no CHECK/TRIGGER/business-default, SQL-first, timestamp-named idempotent migrations,
-  "DB as dumb storage"). Hard-refuse if PRD.md or sad.md is missing. Triggers on
+  Use to design the data model AND the EF Core change set that builds it in one
+  pass — entities, EF configuration, indexes and the migration to add, not a vague
+  plan. Greenfield-first: reads PRD §4 (entity acceptance criteria) + sad.md §6.4 ER
+  + the sequence diagrams, then writes docs/features/{slug}/data-model.md with the
+  change set STAGED in its Migration plan section (nothing under src/ changes —
+  implement-tasks applies it and runs dotnet ef migrations add when the feature is
+  actually built) and an audit report. Brownfield delta via --mode brownfield;
+  drift-only via --drift-only. Applies the repo's DB conventions (ADR-0004: EF Core
+  code-first, schema per module, UUIDv7, CreatedOn-only audit, hard delete, a unique
+  index per uniqueness rule, xmin for concurrent edits, no CHECK/trigger/DB
+  default/cross-schema FK, "DB as dumb storage"). Hard-refuse if PRD.md or sad.md is
+  missing. Triggers on
   "data model for {slug}", "schema for {slug}", "generate migrations for {slug}",
   "DB design + migration", "/design-data-model {slug}".
   Triggers: /design-data-model {slug}. Output: docs/features/{slug}/data-model.md
-  + staged docs/features/{slug}/migrations/.
+  (with the staged Migration plan).
 triggers:
   - /design-data-model
   - "data model for"
@@ -29,7 +31,7 @@ stage: "07"
 
 # Skill: design-data-model
 
-End-to-end runner for the persistence cut: data model + migrations + drift check in one pass. Greenfield-first by default; brownfield delta as `--mode brownfield`. Output is **shippable** — full `.up.sql` + `.down.sql`, not a plan — but **staged under `docs/features/<slug>/migrations/`, never written into the live `migrations/` tree.** `implement-tasks` **promotes** the staged pair into the repo's live `migrations/` (with the real timestamp / sequence value the convention assigns at promote-time) only when the feature is actually being built. This is deliberate: `design-data-model` is a design stage several steps before `implement-tasks`, so a stray `migrate up` (a teammate's loop, CI, a deploy) must not be able to apply a half-designed schema to a real database.
+End-to-end runner for the persistence cut: data model + EF Core change set + drift check in one pass. Greenfield-first by default (a new module or entity); brownfield delta as `--mode brownfield`. Output is **concrete** — the entity properties, the `OnModelCreating` configuration, the migration name and the `dotnet ef` command, not a plan — but **staged in the Migration plan section of `data-model.md`, never written under `src/`.** `implement-tasks` applies the staged change set to the module (`Domain/`, `Persistence/{Module}DbContext.cs`) and runs `dotnet ef migrations add`, which stamps the migration's timestamp, only when the feature is actually being built. This is deliberate: `design-data-model` is a design stage several steps before `implement-tasks`, so a half-designed model must not reach a build where the MigrationService (a teammate's `dotnet run`, CI, a deploy) applies it to a real database.
 
 ## Owner
 
@@ -40,9 +42,9 @@ Backend Lead.
 - "data model for <slug>", "schema for <slug>", "generate migrations for <slug>".
 - After PRD + sad.md §6.4 (ER stub) + at least the critical sequences exist. Run after `complete-sequence-diagrams` so the skill knows every table the runtime needs.
 - `/design-data-model <slug>` — explicit invocation.
-- `/design-data-model <slug> --mode brownfield` — analyze existing `migrations/` and propose a delta.
+- `/design-data-model <slug> --mode brownfield` — analyze the module's existing EF model (`Persistence/Migrations/{Module}DbContextModelSnapshot.cs`) and propose a delta.
 - `/design-data-model <slug> --drift-only` — just compare the domain layer against the current schema; no generation.
-- Skip if `data-model.md` exists AND every entity in it has a corresponding pair of staged migration files.
+- Skip if `data-model.md` exists AND every entity in it has an entry in its Migration plan.
 
 ## Inputs
 
@@ -52,28 +54,32 @@ Backend Lead.
   - `docs/features/<slug>/sad.md` — §6.4 ER section provides the initial relationships.
   - If either is missing: STOP, suggest `/create-prd <slug>` or `/sdlc:architecture-design <slug>`.
 - Optional: the sequence diagrams in `sad.md §6` — each `writes/reads <entity>` note is an index candidate (one index per query, justified).
-- Optional: the domain layer (`internal/modules/<...>/domain/*` or stack-equivalent) — drift detection only.
-- **Convention source:** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its §Migrations / persistence section to learn **where** the live `migrations/` tree lives and **which migration tool** the repo uses, instead of re-scanning from scratch. The map gives module layout + migration location; the DB defaults below are NOT overridden by it. For **drift detection** specifically, `explorer` still reads the **actual domain layer** (the map gives layout; drift needs the real struct/field source). Re-scan only if the map is absent or stale.
+- Optional: the domain layer (`src/SeatingPlanner.Modules.{Name}/Domain/*` + `Persistence/{Name}DbContext.cs`) — drift detection only.
+- **Convention source:** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its Conventions (Persistence, Migrations) and Data stores sections to learn **which module and schema** own the data and **how a migration is added and applied**, instead of re-scanning from scratch. The defaults below restate the same conventions. For **drift detection** specifically, `explorer` still reads the **actual entities and EF configuration** (the map gives layout; drift needs the real property source). Re-scan only if the map is absent or stale.
 
 ## Defaults (applied, not detected)
 
-These defaults are baked into the skill and into the baseline `.claude/rules/migrations.md` the skill writes on first run. They are **opinionated and intentional** — the skill does NOT defer to a repo's differing DB philosophy. It flags any divergence from the repo's existing convention in the report so the team can decide, but the defaults below are the house style this skill applies.
+These defaults are baked into the skill and into the baseline `.claude/rules/migrations.md` the skill writes on first run. They restate this repo's conventions ([ADR-0004](../../../docs/adr/0004-schema-per-module-ef-core.md), `.claude/rules/backend-modules.md`, `docs/architecture-map.md` § Conventions). When a module's existing code differs, the skill applies the defaults and flags the divergence in the audit report so the team can decide.
 
 | Topic | Default | Why |
 |---|---|---|
-| Migration filename | `YYYYMMDDhhmmss_<verb>_<entity>.up.sql` (timestamp-prefixed) | Two parallel feature branches won't collide on `000034_`. |
-| Idempotency in DDL | `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ON CONFLICT DO NOTHING` for seeds | Re-running a partially-applied migration does not error. |
-| Audit columns | `created_at TIMESTAMPTZ NOT NULL DEFAULT now()` only — **no `updated_at`** | Immutable-first: `updated_at` is opt-in per entity, only when the entity is genuinely mutable AND the PRD requires it. Otherwise changes go through an audit table or event log. |
-| Delete strategy | Hard delete (+ audit table if business requires history) | No `deleted_at`, no status-column for delete. DB stays simple; history is a separate concern. |
-| PK | UUID v7, generated app-side | Cursor pagination, no insert-sequence contention. |
-| Naming | `plural snake_case` (`users`, `goal_progress`) | Postgres community standard. |
-| Indexes | One per real query (from the sequences). Existing-table → `CREATE INDEX CONCURRENTLY` always. | Each index has a write cost; `CONCURRENTLY` avoids long write locks. |
-| Migration authoring | **SQL-first** — raw `.up.sql` / `.down.sql`, no ORM / no migration DSL | The migration is the contract; it reads as plain SQL. |
-| Breaking changes | Auto-decompose to 3-step expand → backfill → contract | Zero-downtime by default. |
-| New NOT NULL on existing table | Auto-decompose: add nullable → backfill → set NOT NULL | Default zero-downtime path. |
-| String columns | `VARCHAR(N)` bounded; `TEXT` only for URLs / long descriptions | Schema-as-documentation; bounds drive validation. |
-| JSONB | Only for semantically opaque payload (settings, metadata, polymorphic `block.payload`) | Structured fields → first-class columns. |
-| Forbidden | `CHECK`, `TRIGGER`, `DEFAULT '<business value>'`, sequence-as-PK | "DB as dumb storage" — business logic lives in code, only UNIQUE / NOT NULL / FK / indexes / `DEFAULT now()` for timestamps. |
+| Migration authoring | **EF Core code-first** — entity in `Domain/`, configuration in `{Module}DbContext.OnModelCreating`, migration generated by `dotnet ef migrations add`; never hand-written SQL migration files | The C# model is the contract; EF keeps the model snapshot and the migrations in step (ADR-0004). Review the generated SQL with `dotnet ef migrations script`. |
+| Migration name | EF's `Persistence/Migrations/{yyyyMMddHHmmss}_{Name}.cs` (+ `.Designer.cs` and the updated `{Module}DbContextModelSnapshot.cs`); `{Name}` is a PascalCase verb phrase (`AddEventOwnerAndDetails`); one migration per module per change | EF stamps the timestamp at `migrations add`, so parallel branches don't collide on a number; a conflicting snapshot shows up at merge. |
+| Applying | Only the MigrationService applies migrations, tracked in each module's own `__EFMigrationsHistory`; the dev seed in `{Module}DatabaseInitializer` is idempotent with fixed GUIDs | A migration runs once per database; re-running the seed is safe. |
+| Audit columns | `CreatedOn` (`DateTimeOffset`, UTC, set by the domain factory, no DB default) only — **no `UpdatedOn`** | Immutable-first: `UpdatedOn` is opt-in per entity, only when the entity is genuinely mutable AND the PRD requires it. Otherwise changes go through an audit table or event log. |
+| Delete strategy | Hard delete (+ audit table if business requires history); other contexts remove their own data when they handle the `{Entity}Deleted` integration event | No `DeletedOn`, no status column for delete, no cascade across schemas (ADR-0003, ADR-0004). |
+| PK | `Guid Id` from `Guid.CreateVersion7()` in the domain factory, `ValueGeneratedNever()` | Time-ordered ids, no insert-sequence contention. |
+| Naming | EF defaults in the module's schema: PascalCase plural table from the `DbSet` (`events."Events"`), PascalCase columns from the properties, `IX_{Table}_{Columns}` indexes | Matches the existing modules; no naming configuration to maintain. |
+| Cross-context references | Another context's entity is a plain `Guid` property (`EventId`), never a FK or a navigation | Each module owns its schema (ADR-0004). |
+| Uniqueness | Every uniqueness rule → a unique index (`HasIndex(...).IsUnique()`); the handler's check stays for a friendly 400, a `23505` from a race maps to the same 400 or a 409 | Rules must hold under concurrent requests (ADR-0004). |
+| Concurrency | An aggregate edited concurrently gets `uint Version` mapped with `.IsRowVersion()` (PostgreSQL `xmin`); `DbUpdateConcurrencyException` → 409 ProblemDetails | A stale save is refused, not silently overwritten (ADR-0004). |
+| Indexes | One per real query (from the sequences), declared with `HasIndex` | Each index has a write cost. On a large table that already holds data, consider Npgsql's `IsCreatedConcurrently()` to avoid long write locks. |
+| Breaking changes | Auto-decompose to 3-step expand → backfill → contract, one EF migration per phase | Zero-downtime by default. |
+| New required column on existing table | Auto-decompose: add nullable → backfill → make required | Default zero-downtime path. |
+| String columns | `HasMaxLength(Entity.XMaxLength)` from a `const` on the entity that validation reuses → `character varying(N)`; unbounded `text` only for URLs / long descriptions | Schema-as-documentation; bounds drive validation. |
+| Dates and times | Instants: UTC `DateTimeOffset` → `timestamp with time zone`; calendar days: `DateOnly` → `date` | Npgsql accepts only UTC values for `timestamptz`. |
+| JSONB | Only for semantically opaque payload (settings, metadata), mapped with `HasColumnType("jsonb")` | Structured fields → first-class columns. |
+| Forbidden | `HasCheckConstraint`, triggers, DB defaults (`HasDefaultValue`, `HasDefaultValueSql`), identity / sequence / HiLo keys, a FK or navigation into another module's schema | "DB as dumb storage" — business logic lives in code; the DB holds only PK / required / max length / unique index / same-schema FK / indexes. |
 | Multi-DB (replica, sharding) | Out of scope | Single-DB only. |
 | Partitioning, materialized views | Out of scope | Perf optimization, not contract. |
 
@@ -83,75 +89,80 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 2. **Rules bootstrap.** If `.claude/rules/migrations.md` is absent in the repo root, copy [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) → `.claude/rules/migrations.md` and tell the user «I wrote a baseline rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory.
 
-3. **Read the architecture map for migration location (read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its §Migrations / persistence section tells you **where the live `migrations/` tree lives** and **which migration tool** the repo uses (e.g. golang-migrate's transaction-per-file wrapper). This is a **promote-time hint** for `implement-tasks`, not a license to write into the live tree here. The map also gives module layout, saving a re-scan. **The DB defaults above are NOT overridden by the map** — if the repo's existing convention differs (e.g. it uses sequential filenames or `updated_at`), apply the defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
+3. **Read the architecture map for module and migration conventions (read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its Conventions (Persistence, Migrations) and Data stores sections tell you **which module and schema** own the data and **how a migration is added** (`dotnet ef migrations add … --context {Module}DbContext`, applied only by the MigrationService). This is an **apply-time hint** for `implement-tasks`, not a license to touch `src/` here. The map also gives module layout, saving a re-scan. If a module's existing code differs from the defaults above (e.g. it has `UpdatedOn`, or a uniqueness rule without a unique index), apply the defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
 
 4. **Read prereqs in this order:**
    a. PRD §4 — extract entity candidates from acceptance criteria.
    b. sad.md §6.4 — the initial ER stub (often `<!-- TBD: relationships -->`).
    c. `sad.md §6` sequences — each `Note over API, DB: writes <table.column>` becomes a query requirement → an index candidate.
-   d. (Optional) the domain layer (`internal/modules/<...>/domain/*` or stack-equivalent) — if present, build a struct-vs-DDL map for drift detection (the `explorer` agent reads the real source).
-   e. (Brownfield only) the live `migrations/*.up.sql` — parse the current schema **offline** (no live DB connection).
+   d. (Optional) the domain layer (`src/SeatingPlanner.Modules.{Name}/Domain/*` + `Persistence/{Name}DbContext.cs`) — if present, build a property-vs-column map for drift detection (the `explorer` agent reads the real source).
+   e. (Brownfield only) the module's `Persistence/Migrations/{Module}DbContextModelSnapshot.cs` — read the current schema **offline** (no live DB connection).
 
-5. **Aggregate roots.** Ask the user (or infer from PRD acceptance criteria): which aggregate roots own what? Lessons aggregate ContentBlocks; Tenant aggregates QuotaConfig. Without explicit aggregates the FK graph turns into a hairball.
+5. **Aggregate roots.** Ask the user (or infer from PRD acceptance criteria): which aggregate roots own what? A Seating plan aggregates its Tables and Seats; an Attendee refers to its Event only by `EventId`, because the Event lives in another context (no FK). Without explicit aggregates the FK graph turns into a hairball.
 
-6. **PK strategy.** UUID v7 app-side by default. Confirm with the user only if a PRD acceptance criterion demands a different PK (e.g. a lookup slug as PK).
+6. **PK strategy.** `Guid.CreateVersion7()` app-side by default. Confirm with the user only if a PRD acceptance criterion demands a different PK (e.g. a lookup slug as PK).
 
-7. **Columns + constraints** per entity, applying the defaults:
-   - `VARCHAR(N)` for bounded strings (choose N from PRD validation, e.g. `title: maxLength: 200` → `VARCHAR(200)`); `TEXT` only for long descriptions / URLs.
-   - `JSONB` only for opaque payloads (one-line justification in the `Notes` column).
-   - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`. **No `updated_at`** unless the entity is genuinely mutable AND the PRD requires it (surface this explicitly — never add `updated_at` silently).
-   - **No `CHECK`, no `TRIGGER`, no business `DEFAULT`** — UNIQUE / NOT NULL / FK / `DEFAULT now()` only.
+7. **Properties + constraints** per entity, applying the defaults:
+   - `HasMaxLength(N)` for bounded strings, with N a `const` on the entity taken from PRD validation (e.g. "name 3–100 characters" → `NameMaxLength = 100` → `character varying(100)`); unbounded `text` only for long descriptions / URLs.
+   - Required vs optional from the PRD (nullable reference and value types for optional ones, e.g. `DateOnly? Date`).
+   - `jsonb` only for opaque payloads (one-line justification in the `Notes` column).
+   - `CreatedOn` (UTC `DateTimeOffset`, set by the factory). **No `UpdatedOn`** unless the entity is genuinely mutable AND the PRD requires it (surface this explicitly — never add `UpdatedOn` silently).
+   - A unique index per uniqueness rule; a `uint Version` row version (`xmin`) on an aggregate edited concurrently.
+   - **No `HasCheckConstraint`, no trigger, no DB default, no FK into another module's schema** — required / max length / unique index / same-schema FK only.
    - `<!-- TBD -->` where honestly undecided.
 
-8. **Indexes per query.** Each sequence note `writes/reads <table.column>` becomes one index candidate; discard candidates with no concrete query; print a "Query it serves" justification column. No "just in case" indexes.
+8. **Indexes per query.** Each sequence note that writes or reads an entity becomes one index candidate; discard candidates with no concrete query; print a "Query it serves" justification column. No "just in case" indexes.
 
 9. **Write `docs/features/<slug>/data-model.md`** from [`./templates/data-model.md`](./templates/data-model.md):
    - ER Mermaid diagram (manual layout — a clean ordered block, not auto-generated).
    - One entity table per aggregate.
    - Indexes table with `Query it serves` filled.
+   - Migration plan (step 10).
    **Validate the `erDiagram` per the `sdlc` plugin's `_shared/mermaid-check.md`** (`~/.claude/plugins/marketplaces/sdlc/plugin/skills/_shared/mermaid-check.md`) (render-parse with `mmdc` if available, else the structural lint — valid cardinality glyphs + `type name` attribute lines; fix before continuing — never commit a broken diagram).
 
-10. **Generate migration files — STAGED in the feature folder, never the live tree.** Write the pairs into **`docs/features/<slug>/migrations/`** with a **feature-local timestamp-prefixed** name (`<YYYYMMDDhhmmss>_create_<entity>.up.sql` + matching `.down.sql`) that preserves intra-feature order. The SQL is full and shippable and follows every default (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`); only the **location** differs from a live migration. **Never write into the repo's live `migrations/` tree here.** `implement-tasks` **promotes** these staged pairs into the live `migrations/` (re-stamping the timestamp at promote-time so the live sequence stays correct, in feature-local order) when it runs the migration task. The SQL content rules are unchanged:
-    - **Greenfield (default):** one create-`<entity>` `.up.sql` + `.down.sql` per entity (or per small aggregate). `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` everywhere; `ON CONFLICT DO NOTHING` on seeds.
-    - **Brownfield (`--mode brownfield`):** diff vs the parsed existing schema; produce ALTERs only.
-    - **Existing-table `CREATE INDEX`:** use `CONCURRENTLY` AND warn that the file must contain only that one statement if your migration tool wraps each file in a transaction (e.g. golang-migrate).
-    - **New NOT NULL on existing table / rename / drop:** emit the 3-step expand → backfill → contract sequence (separate timestamp-named files); the user reviews the backfill SQL.
+10. **Stage the EF change set — in `data-model.md`, never under `src/`.** Fill the **Migration plan** section of `data-model.md`, one entry per module: the entity changes (new or changed properties with their types, new guards in the `Create` factory), the `OnModelCreating` configuration (`HasMaxLength`, `IsRequired`, `HasIndex(...).IsUnique()`, `IsRowVersion()`), the migration name with its `dotnet ef migrations add <Name> --project src/SeatingPlanner.Modules.<Module> --startup-project src/SeatingPlanner.MigrationService --context <Module>DbContext --output-dir Persistence/Migrations` command, and the operations the generated migration should contain (`AddColumn`, `CreateIndex`, …), each with its `Down` reverse. **Never touch `src/` here.** `implement-tasks` applies the change set and generates the migration when it runs the persistence task; EF stamps the timestamp then. The rules:
+    - **Greenfield (default):** a new module's `DbContext` gets an `InitialCreate` migration; a new entity in an existing module gets one `Add<Entity>` migration.
+    - **Brownfield (`--mode brownfield`):** diff vs the model snapshot; plan only the changed properties, indexes and tables.
+    - **Index on a large existing table:** note `IsCreatedConcurrently()` and that concurrent index creation can't run inside a transaction, so the generated migration must be checked.
+    - **Index EF can't express** (e.g. `lower(Name)` for a case-insensitive unique name): plan it as `migrationBuilder.Sql(...)` in `Up` with the matching `DROP INDEX` in `Down`, or as a stored computed column with a unique index; record the choice.
+    - **New required column on existing table / rename / drop:** emit the 3-step expand → backfill → contract sequence (separate migrations); data steps are `migrationBuilder.Sql(...)` the user reviews.
 
 11. **Seeds (3 buckets).**
-    - **Bootstrap** (admin user, default org) → first migration `<timestamp>_bootstrap_<thing>.up.sql`, deterministic hardcoded UUID v7 (e.g. `00000000-0000-7000-8000-000000000001`).
-    - **Lookup data** (statuses, currencies, rating scales) → separate migration `<timestamp>_seed_<table>.up.sql` with `INSERT ... ON CONFLICT DO NOTHING` (idempotent — re-runs are safe).
-    - **Test fixtures** → **NOT** in `migrations/`. Generate them in the form the repo uses (factory functions in `internal/testfixtures/<entity>` or stack-equivalent), documented under "Test fixtures" in `data-model.md`.
-    - **PII guard (hard):** no real-looking email / name / phone in any seed — use `admin@example.test`, `user-<uuid>@example.test`, `Test User`.
+    - **Reference data every environment needs** (lookup values) → `HasData` in the EF configuration, so it travels with the migration; fixed UUID v7 ids.
+    - **Development data** → `SeedDevelopmentDataAsync` in `{Module}DatabaseInitializer`: idempotent (insert only the missing rows), fixed v7-shaped GUIDs (e.g. `01a1ca7a-ae00-7b0f-9c06-2cc1ea1f1255`), owned data uses `DevelopmentAccount.Id`.
+    - **Test fixtures** → **NOT** in migrations or the dev seed. Tests build entities through the domain `Create` factory (or a small builder in `tests/SeatingPlanner.Modules.{Name}.Tests`), documented under "Test fixtures" in `data-model.md`.
+    - **PII guard (hard):** no real-looking email / name / phone / address in any seed — use `admin@example.test`, `user-<uuid>@example.test`, `Test User`.
 
 12. **Drift detection (always; `--drift-only` short-circuits to here) — keeps the model in sync with PRD + SAD.** Two checks:
-    - **Schema-vs-source drift:** if the domain layer exists, map each field to a column and report `field-without-column` / `column-without-field` / `type-mismatch` / `nullability-mismatch`; **auto-propose fix migrations** under `docs/features/<slug>/migrations/_drift/` (staged, for the user to review — same staging discipline as the main migrations).
+    - **Schema-vs-source drift:** if the domain layer exists, run `dotnet ef migrations has-pending-model-changes --project src/SeatingPlanner.Modules.<Module> --startup-project src/SeatingPlanner.MigrationService --context <Module>DbContext` (in the Claude Code sandbox, `dotnet build -m:1` first and add `--no-build`), then map each property to a snapshot column and report `property-without-column` / `column-without-property` / `type-mismatch` / `nullability-mismatch`; **propose fixes** in the audit report (for the user to review — they enter the Migration plan only when accepted).
     - **Model-vs-spec drift:** cross-check `data-model.md` against PRD §4 entity acceptance criteria + `sad.md` §6.4 ER — flag any entity/relationship in the PRD/SAD with no table, and any table with no PRD/SAD origin. Record both in the audit report.
 
 13. **Breaking changes — 3-step decomposition.** If a rename / drop / re-type is described:
-    - Phase 1: add the new column nullable + dual-write from **app code** (not a DB trigger — DB stays dumb).
-    - Phase 2: batched backfill script (ETA + resumability — write a one-page `backfill-<column>.md` companion).
-    - Phase 3: drop the old column. Each phase = separate staged migration file = separate PR = separate deploy.
+    - Phase 1: add the new property nullable + dual-write from **app code** (not a DB trigger — DB stays dumb).
+    - Phase 2: batched backfill (`migrationBuilder.Sql(...)` for a small table, a one-off script for a large one; ETA + resumability — write a one-page `backfill-<column>.md` companion).
+    - Phase 3: drop the old property. Each phase = separate EF migration = separate PR = separate deploy.
 
-14. **Self-check (4 mandatory).** For every staged file:
-    - **Naming.** `plural snake_case` tables, `<timestamp>_<verb>_<entity>` filenames.
-    - **down.sql reversibility.** Every CREATE has a matching DROP; every ADD COLUMN a DROP COLUMN; every CREATE INDEX a DROP INDEX.
-    - **FK indexes.** Every `REFERENCES other_table(id)` has a `CREATE INDEX` on the FK column.
-    - **Forbidden features.** Grep for `CHECK (`, `CREATE TRIGGER`, `DEFAULT '` followed by a non-`now()` business literal. Fail with line numbers.
+14. **Self-check (4 mandatory).** For the staged Migration plan:
+    - **Naming.** PascalCase entity, property and migration names; plural `DbSet` names.
+    - **Down reversibility.** Every planned operation lists its `Down` reverse (`AddColumn` ↔ `DropColumn`, `CreateIndex` ↔ `DropIndex`, `CreateTable` ↔ `DropTable`); every `migrationBuilder.Sql(...)` in `Up` has a matching statement in `Down`.
+    - **Reference indexes.** Every id property a query filters on has an index: EF adds one for a same-schema FK; another context's id (no FK) needs its own `HasIndex`.
+    - **Forbidden features.** Grep the plan for `HasCheckConstraint`, `HasDefaultValue`, `HasDefaultValueSql`, `CREATE TRIGGER`, `UseIdentity`, `UseHiLo`, and a `HasForeignKey` or navigation to another module's entity. Fail with line numbers.
     Any failure → fix or surface to the user (no silent commit).
 
 15. **Audit report** `docs/features/<slug>/_audit/data-model-<date>.md`:
-    - **Generated files:** the **staged** migration paths (their `docs/features/<slug>/migrations/<timestamp>_*` paths) + `data-model.md`. State plainly: «migrations are **staged** — not yet in the live `migrations/` tree; `implement-tasks` promotes them (re-stamping the timestamp at promote-time)».
-    - **Convention divergences:** where the skill's defaults differ from the repo's existing convention (e.g. «your repo uses sequential `000003_*` naming; I wrote timestamps per the default — see the Defaults table» or «repo has `updated_at` elsewhere; this feature is immutable so I omitted it»).
-    - **Drift findings:** schema-vs-source (with `_drift/*.sql` proposals) + model-vs-spec.
-    - **Breaking changes decomposed:** any 3-step sequence generated.
+    - **Generated files:** `data-model.md` with its Migration plan. State plainly: «the EF change set is **staged** in `data-model.md` — nothing under `src/` changed; `implement-tasks` applies it and runs `dotnet ef migrations add`».
+    - **Convention divergences:** where the module's existing code differs from the defaults (e.g. «`Events` has a uniqueness rule without a unique index — added to the plan» or «`Attendee` has no `UpdatedOn`; this feature only adds attendees, so I left it out»).
+    - **Drift findings:** schema-vs-source (with fix proposals) + model-vs-spec.
+    - **Breaking changes decomposed:** any 3-step sequence planned.
     - **TBDs:** every `<!-- TBD -->` in `data-model.md` with file:line.
 
-16. **Propose commit + handoff.** Commit `feat(<slug>): data-model.md + staged migrations`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc + the staged migration pairs, plus the staged-not-live note) + *Review* (`docs/features/<slug>/data-model.md`, staged `docs/features/<slug>/migrations/`) + *Run next* (`/clear`, then `/sdlc:api-forge <slug>`).
+16. **Propose commit + handoff.** Commit `feat(<slug>): data-model.md + staged EF change set`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc with its Migration plan, plus the staged-not-applied note) + *Review* (`docs/features/<slug>/data-model.md`, especially § Migration plan) + *Run next* (`/clear`, then `/sdlc:api-forge <slug>`).
 
 ## Questions for discussion
 
 - Aggregate roots — what owns what?
-- Where does the user explicitly want `updated_at` (overriding the immutable-first default)? Surfacing this is mandatory; the skill never adds `updated_at` silently.
+- Where does the user explicitly want `UpdatedOn` (overriding the immutable-first default)? Surfacing this is mandatory; the skill never adds `UpdatedOn` silently.
+- Which aggregates are edited concurrently and need the `xmin` row version?
 - Soft delete or hard delete + audit? Hard delete is the default; the skill needs an explicit override.
 - Indexes — any "just in case" the user wants despite no concrete query?
 - JSONB usage — confirm each candidate column.
@@ -159,26 +170,27 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 ## Definition of Done
 
-- `data-model.md` exists with ER + every entity + every index carrying a query justification; the `erDiagram` parses.
-- For every entity/change, a matched `.up.sql` + `.down.sql` pair exists **under `docs/features/<slug>/migrations/`** (staged, timestamp-prefixed names) — **nothing was written into the live `migrations/` tree** (that's `implement-tasks`'s promotion step). The SQL follows the defaults (SQL-first, idempotent, `created_at`-only, hard delete, no `CHECK`/`TRIGGER`/business-`DEFAULT`).
-- All 4 self-checks pass (naming, down reversibility, FK indexes, forbidden features).
-- Audit report written (with the staged paths + the promote-time note); drift report (schema-vs-source under `_drift/*.sql`, plus model-vs-spec) if drift was detected.
+- `data-model.md` exists with ER + every entity + every index carrying a query justification + a Migration plan entry per module; the `erDiagram` parses.
+- For every entity/change, the Migration plan names the entity changes, the EF configuration, the migration name with its `dotnet ef` command and the expected operations with their `Down` reverses — **nothing under `src/` changed** (that's `implement-tasks`'s step). The plan follows the defaults (EF code-first, `CreatedOn`-only, hard delete, a unique index per uniqueness rule, no `HasCheckConstraint`/trigger/DB default/cross-schema FK).
+- All 4 self-checks pass (naming, down reversibility, reference indexes, forbidden features).
+- Audit report written (with the staged-not-applied note); drift report (schema-vs-source with fix proposals, plus model-vs-spec) if drift was detected.
 
 ## Anti-patterns
 
-- **Writing the migration into the live `migrations/` tree at design time.** That drops a half-designed, runnable schema where a stray `migrate up` (CI, a teammate's loop, a deploy) can apply it before the feature is built or reviewed — and grabs a sequence slot early. Stage under `docs/features/<slug>/migrations/`; `implement-tasks` promotes it (re-stamped) when the code that needs it is actually being written.
-- **Business defaults in DB** (`DEFAULT 'pending'`). Only `DEFAULT now()` for timestamps; the rest in app code.
-- **CHECK constraints on business invariants / triggers / stored procedures.** Business logic lives in code; DB stays dumb.
+- **Changing entities, `DbContext` or migrations under `src/` at design time.** That puts a half-designed model where the next build and MigrationService run (CI, a teammate's `dotnet run`, a deploy) can apply it before the feature is built or reviewed. Stage it in `data-model.md`; `implement-tasks` applies it when the code that needs it is actually being written.
+- **Business defaults in DB** (`HasDefaultValue("Draft")`). The domain factory sets every value, `CreatedOn` included.
+- **`HasCheckConstraint` on business invariants / triggers / stored procedures.** Invariants live in the `Create` factory and the handlers; DB stays dumb.
 - **Index "just in case" without a concrete query.** Each index costs write performance.
-- **TEXT for everything.** Bounded strings → `VARCHAR(N)`.
-- **PK from a DB sequence.** Default UUID v7 from app — no blocking on insert sequence.
-- **Adding `updated_at` silently.** Immutable-first; `updated_at` is opt-in per entity, surfaced and justified.
-- **One mega-migration with 5 ALTERs.** Rollback becomes all-or-nothing. Split.
-- **DROP COLUMN before deploying new code.** Breaks running pods between phases. Always 3-step.
-- **Real-looking PII in seeds** (Gmail / .ua emails). Use `example.test`.
-- **Sequential migration filenames.** Two parallel feature branches collide on `000034_`. Use timestamps.
-- **Switching to an ORM / migration DSL.** SQL-first — the `.up.sql` / `.down.sql` is the contract.
-- **Live DB introspection without an offline parse fallback.** CI has no DB credentials; parse the SQL files.
+- **Unbounded strings everywhere.** Bounded strings → `HasMaxLength` from a `const` on the entity.
+- **PK from a DB identity or sequence.** `Guid.CreateVersion7()` in the factory — no blocking on an insert sequence.
+- **Adding `UpdatedOn` silently.** Immutable-first; `UpdatedOn` is opt-in per entity, surfaced and justified.
+- **A uniqueness rule checked only in the handler.** A race slips through; add the unique index (ADR-0004).
+- **One mega-migration with 5 unrelated changes.** Rollback becomes all-or-nothing. Split.
+- **Dropping a column before deploying new code.** Breaks running Server instances between phases. Always 3-step.
+- **Real-looking PII in seeds** (Gmail / .ua emails, home addresses). Use `example.test`.
+- **A FK or navigation into another module's schema.** Use a plain id; clean up through an integration event (ADR-0003, ADR-0004).
+- **Hand-written SQL migration files** (`*.up.sql` / `*.down.sql`). They duplicate the model EF already holds — the option ADR-0004 rejected.
+- **Reading the schema from a live database.** The design stage needs no database; read the model snapshot.
 - **Bootstrapping `rules/migrations.md` and forgetting to tell the user.** Report it when it happens.
 
 ## Templates
@@ -190,22 +202,22 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 ## Example invocation
 
-> **User:** "data model for course-lesson-mvp"
+> **User:** "data model for events"
 >
 > **Skill behavior:**
-> 1. `test -f docs/features/course-lesson-mvp/PRD.md && test -f docs/features/course-lesson-mvp/sad.md` → OK.
+> 1. `test -f docs/features/events/PRD.md && test -f docs/features/events/sad.md` → OK.
 > 2. `.claude/rules/migrations.md` missing → bootstrapped from baseline. Reported to user.
-> 3. Reads `docs/architecture-map.md` §Migrations → live tree is `beer-lms-api/migrations/`, tool is golang-migrate (transaction-per-file). Records this as a promote-time hint; does NOT write there.
-> 4. Reads PRD §4 (entities: Lesson, ContentBlock, MediaBlob, AuditEvent), sad.md §6.4 (ER stub: Lesson ||--o{ ContentBlock), §6 sequences (5 flows — index on `lessons.course_id` for listLessons; on `content_blocks.lesson_id` for getLesson with blocks).
-> 5. Aggregate roots: Lesson aggregates ContentBlock; MediaBlob is referenced (signed URL in `block.payload`).
-> 6. PK: UUID v7 app-side.
-> 7. Types: `title VARCHAR(200)` (from PRD AC `maxLength: 200`), `slug VARCHAR(120) UNIQUE(course_id, slug)`, `status VARCHAR(32)` (enum-in-app), `block.payload JSONB` (polymorphic — ADR-0001), `published_at TIMESTAMPTZ NULL`, all `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`. No `updated_at`. No `CHECK`/`TRIGGER`.
-> 8. Indexes: `idx_lessons_course_id` (listLessons), `idx_blocks_lesson_id` (getLesson), `idx_lessons_published_per_course WHERE status='published'` (partial — listPublishedLessons from US-4).
-> 9. Writes `docs/features/course-lesson-mvp/data-model.md` (ER + 3 entity tables + indexes table). `erDiagram` validated per mermaid-check.
-> 10. Writes 4 staged migration pairs under `docs/features/course-lesson-mvp/migrations/`: `20260523120000_create_lessons.up.sql`/`.down.sql`, `20260523120001_create_content_blocks.{up,down}.sql`, `20260523120002_create_media_blobs.{up,down}.sql`, `20260523120003_create_audit_events.{up,down}.sql`. All idempotent. **Nothing written into `beer-lms-api/migrations/`** — `implement-tasks` promotes these later.
-> 11. Seeds: none required. Test fixtures: writes `beer-lms-api/internal/testfixtures/lesson.go` with `NewLesson`, `NewContentBlock` factories. PII guard satisfied.
-> 12. Drift: domain structs not yet written → schema-vs-source skipped; model-vs-spec → all 4 PRD entities have a table, no orphan tables.
-> 13. No breaking changes (greenfield).
-> 14. Self-check: 4/4 pass — naming OK, every `.down` reverses its `.up`, FK indexes present (`idx_blocks_lesson_id`), no forbidden features.
-> 15. Audit report `_audit/data-model-2026-05-23.md`: lists the **staged** migration paths; notes «staged, not live — `implement-tasks` promotes»; flags «timestamp naming differs from the repo's existing sequential `000003_seed_admin.up.sql` — course default, see Defaults table»; no drift; 1 TBD (`block.payload` marked `<!-- TBD: lock with ADR-0001 -->`).
-> 16. Commit `feat(course-lesson-mvp): data-model.md + staged migrations`; emits the stage-handoff block → next `/sdlc:api-forge course-lesson-mvp`.
+> 3. Reads `docs/architecture-map.md` Conventions → the Events module owns schema `events`; migrations live in `src/SeatingPlanner.Modules.Events/Persistence/Migrations/`, are added with `dotnet ef migrations add … --context EventsDbContext` and applied by the MigrationService. Records this as an apply-time hint; does NOT touch `src/`.
+> 4. Reads the PRD (an Event has an owner, a name, an optional date and venue; the name is unique per owner; a stale save is refused), sad.md §5 (`Domain/Event.cs + OwnerId, Date (DateOnly?), Venue (string?)`), §6 sequences (create under the owner's advisory lock; list my events; save details only if the row still has the version the client read). Brownfield: `EventsDbContextModelSnapshot.cs` has `Events(Id, Name)`.
+> 5. Aggregate roots: Event is the root; Attendees refer to it by `EventId` from their own context (no FK).
+> 6. PK: `Guid.CreateVersion7()`, unchanged.
+> 7. Properties: `OwnerId Guid` required (the account is another context — no FK); `Name` `HasMaxLength(100)` (PRD: 3–100 characters after trim); `Date DateOnly?` → `date`; `Venue string?` `HasMaxLength(200)`; `CreatedOn` (UTC, set by `Create`); `uint Version` row version (`xmin`, stale save → 409). No `UpdatedOn` (the PRD doesn't need it), no check constraint, no DB default.
+> 8. Indexes: a unique index on `(OwnerId, lower(Name))` (name unique per owner; also serves the owner filter of "list my events", because the event limit keeps each owner's list tiny). No other index.
+> 9. Writes `docs/features/events/data-model.md` (ER with the `EVENTS` entity, its entity table, the indexes table, the Migration plan). `erDiagram` validated per mermaid-check.
+> 10. Migration plan, Events module: `Event` gets `OwnerId`, `Date`, `Venue`, `CreatedOn`, `Version` and the new guards in `Create`; `EventsDbContext` gets the max lengths, `IsRowVersion()` and the index; migration `AddEventOwnerAndDetails` with its `dotnet ef` command. Expected operations: `AddColumn` × 4 (`Version` maps to the `xmin` system column, so no column is added), `migrationBuilder.Sql("CREATE UNIQUE INDEX …")` with `DROP INDEX` in `Down` (EF can't express `lower(Name)`). **Nothing under `src/` changed** — `implement-tasks` applies it later.
+> 11. Seeds: the dev seed keeps its five events, now owned by `DevelopmentAccount.Id` with dates covering every band of the list, plus one event of a second fixed account (SAD §5). Test fixtures: tests use `Event.Create(...)`. PII guard satisfied.
+> 12. Drift: `has-pending-model-changes` → none before the change; model-vs-spec → every PRD/SAD entity has a table, no orphan tables.
+> 13. Breaking change: `OwnerId` and `CreatedOn` are new required columns on an existing table → add nullable, backfill the existing stub rows (`OwnerId` = `DevelopmentAccount.Id`, Development-only data per SAD §5; `CreatedOn` = the migration time), make them required.
+> 14. Self-check: 4/4 pass — PascalCase names, every operation has its `Down`, `OwnerId` is indexed through the unique index, no forbidden features.
+> 15. Audit report `_audit/data-model-2026-12-13.md`: «staged in `data-model.md`, nothing under `src/` changed — `implement-tasks` applies it»; flags «the 3 steps for `OwnerId` and `CreatedOn` sit in one migration because the table holds only Development data — the default is one migration per phase»; no drift; no TBDs.
+> 16. Commit `feat(events): data-model.md + staged EF change set`; emits the stage-handoff block → next `/sdlc:api-forge events`.
