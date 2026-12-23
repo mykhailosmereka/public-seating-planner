@@ -18,8 +18,7 @@ description: >-
   missing. Triggers on
   "data model for {slug}", "schema for {slug}", "generate migrations for {slug}",
   "DB design + migration", "/design-data-model {slug}".
-  Triggers: /design-data-model {slug}. Output: docs/features/{slug}/data-model.md
-  (with the staged Migration plan).
+  Output: docs/features/{slug}/data-model.md (with the staged Migration plan).
 triggers:
   - /design-data-model
   - "data model for"
@@ -85,9 +84,9 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 ## Protocol
 
-1. **Prereq check (hard).** `test -f docs/features/<slug>/PRD.md && test -f docs/features/<slug>/sad.md` → exit ≠ 0 = refuse with a pointer to which prereq is missing.
+1. **Prereq check (hard) + branch.** `test -f docs/features/<slug>/PRD.md && test -f docs/features/<slug>/sad.md` → exit ≠ 0 = refuse with a pointer to which prereq is missing. Then, before writing anything, switch to this stage's own branch: `git switch -c feature/<slug>-data-model` (or `git switch` to it if it exists) — not the previous stage's branch, never `main` or `release/*`.
 
-2. **Rules bootstrap.** If `.claude/rules/migrations.md` is absent in the repo root, copy [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) → `.claude/rules/migrations.md` and tell the user «I wrote a baseline rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory.
+2. **Rules bootstrap (ask first).** If `.claude/rules/migrations.md` is absent in the repo root, show the user [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) and ask whether to add it as `.claude/rules/migrations.md` — it changes how Claude works on every module's `Domain/` and `Persistence/`, not just this feature. Write it only on a yes; on a no, go on without it and note that in the audit report.
 
 3. **Read the architecture map for module and migration conventions (read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its Conventions (Persistence, Migrations) and Data stores sections tell you **which module and schema** own the data and **how a migration is added** (`dotnet ef migrations add … --context {Module}DbContext`, applied only by the MigrationService). This is an **apply-time hint** for `implement-tasks`, not a license to touch `src/` here. The map also gives module layout, saving a re-scan. If a module's existing code differs from the defaults above (e.g. it has `UpdatedOn`, or a uniqueness rule without a unique index), apply the defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
 
@@ -157,7 +156,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
     - **Breaking changes decomposed:** any 3-step sequence planned.
     - **TBDs:** every `<!-- TBD -->` in `data-model.md` with file:line.
 
-16. **Propose commit + handoff.** Commit `feat(<slug>): data-model.md + staged EF change set`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc with its Migration plan, plus the staged-not-applied note) + *Review* (`docs/features/<slug>/data-model.md`, especially § Migration plan) + *Run next* (`/clear`, then `/sdlc:api-forge <slug>`).
+16. **Propose commit + handoff.** Stage the files by name (`docs/features/<slug>/data-model.md`, the audit report, and `.claude/rules/migrations.md` if step 2 wrote it) and propose the commit `07: data model for <slug>` — **do not run `git commit`**: the user reviews the staged files first. Never push. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc with its Migration plan, plus the staged-not-applied note) + *Review* (`docs/features/<slug>/data-model.md`, especially § Migration plan) + *Run next* (`/clear`, then `/sdlc:api-forge <slug>`).
 
 ## Questions for discussion
 
@@ -192,12 +191,13 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 - **A FK or navigation into another module's schema.** Use a plain id; clean up through an integration event (ADR-0003, ADR-0004).
 - **Hand-written SQL migration files** (`*.up.sql` / `*.down.sql`). They duplicate the model EF already holds — the option ADR-0004 rejected.
 - **Reading the schema from a live database.** The design stage needs no database; read the model snapshot.
-- **Bootstrapping `rules/migrations.md` and forgetting to tell the user.** Report it when it happens.
+- **Writing `rules/migrations.md` without asking.** It changes every later session; add it only on the user's yes.
+- **Committing the stage's output, or writing it on the previous stage's branch.** Work on `feature/<slug>-data-model`; stage the files and propose the commit — the user reviews first.
 
 ## Templates
 
 → [`./templates/data-model.md`](./templates/data-model.md) — output structure for the design doc.
-→ [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) — baseline `.claude/rules/migrations.md` copied at step 2 when missing.
+→ [`./templates/rules-migrations-baseline.md`](./templates/rules-migrations-baseline.md) — baseline `.claude/rules/migrations.md`, added at step 2 when missing and the user agrees.
 → `~/.claude/plugins/marketplaces/sdlc/plugin/skills/_shared/mermaid-check.md` (the `sdlc` plugin's) — validate the `erDiagram` after writing it.
 → [`../_shared/handoff.md`](../_shared/handoff.md) — the stage-handoff block emitted at the end (step 16).
 
@@ -206,8 +206,8 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 > **User:** "data model for events"
 >
 > **Skill behavior:**
-> 1. `test -f docs/features/events/PRD.md && test -f docs/features/events/sad.md` → OK.
-> 2. `.claude/rules/migrations.md` missing → bootstrapped from baseline. Reported to user.
+> 1. `test -f docs/features/events/PRD.md && test -f docs/features/events/sad.md` → OK. `git switch -c feature/events-data-model`.
+> 2. `.claude/rules/migrations.md` missing → shows the baseline and asks; the user says yes → written.
 > 3. Reads `docs/architecture-map.md` Conventions → the Events module owns schema `events`; migrations live in `src/SeatingPlanner.Modules.Events/Persistence/Migrations/`, are added with `dotnet ef migrations add … --context EventsDbContext` and applied by the MigrationService. Records this as an apply-time hint; does NOT touch `src/`.
 > 4. Reads the PRD (an Event has an owner, a name, an optional date and venue; the name is unique per owner; a stale save is refused), sad.md §5 (`Domain/Event.cs + OwnerId, Date (DateOnly?), Venue (string?)`), §6 sequences (create under the owner's advisory lock; list my events; save details only if the row still has the version the client read). Brownfield: `EventsDbContextModelSnapshot.cs` has `Events(Id, Name)`.
 > 5. Aggregate roots: Event is the root; Attendees refer to it by `EventId` from their own context (no FK).
@@ -221,4 +221,4 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 > 13. Breaking change: `OwnerId` and `CreatedOn` are new required columns on an existing table → add nullable, backfill the existing stub rows (`OwnerId` = `DevelopmentAccount.Id`, Development-only data per SAD §5; `CreatedOn` = the migration time), make them required.
 > 14. Self-check: 4/4 pass — PascalCase names, every operation has its `Down`, `OwnerId` is indexed through the unique index, no forbidden features.
 > 15. Audit report `_audit/data-model-2026-12-13.md`: «staged in `data-model.md`, nothing under `src/` changed — `implement-tasks` applies it»; flags «the 3 steps for `OwnerId` and `CreatedOn` sit in one migration because the table holds only Development data — the default is one migration per phase»; no drift; no TBDs.
-> 16. Commit `feat(events): data-model.md + staged EF change set`; emits the stage-handoff block → next `/sdlc:api-forge events`.
+> 16. Stages `data-model.md`, the audit report and `.claude/rules/migrations.md`; proposes the commit `07: data model for events` without running it; emits the stage-handoff block → next `/sdlc:api-forge events`.
