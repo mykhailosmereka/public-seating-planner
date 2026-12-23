@@ -126,6 +126,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
     - **Index on a large existing table:** note `IsCreatedConcurrently()` and that concurrent index creation can't run inside a transaction, so the generated migration must be checked.
     - **Index EF can't express** (e.g. `lower(Name)` for a case-insensitive unique name): plan it as `migrationBuilder.Sql(...)` in `Up` with the matching `DROP INDEX` in `Down`, or as a stored computed column with a unique index; record the choice.
     - **New required column on existing table / rename / drop:** emit the 3-step expand → backfill → contract sequence (separate migrations); data steps are `migrationBuilder.Sql(...)` the user reviews.
+    - **Feature spanning several modules** (e.g. deleting an Event also removes its Attendees): one Migration plan entry per module, each with its own `DbContext` and migration; the link between them is an integration event (`EventDeleted`), never a shared migration.
 
 11. **Seeds (3 buckets).**
     - **Reference data every environment needs** (lookup values) → `HasData` in the EF configuration, so it travels with the migration; fixed UUID v7 ids.
@@ -212,7 +213,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 > 5. Aggregate roots: Event is the root; Attendees refer to it by `EventId` from their own context (no FK).
 > 6. PK: `Guid.CreateVersion7()`, unchanged.
 > 7. Properties: `OwnerId Guid` required (the account is another context — no FK); `Name` `HasMaxLength(100)` (PRD: 3–100 characters after trim); `Date DateOnly?` → `date`; `Venue string?` `HasMaxLength(200)`; `CreatedOn` (UTC, set by `Create`); `uint Version` row version (`xmin`, stale save → 409). No `UpdatedOn` (the PRD doesn't need it), no check constraint, no DB default.
-> 8. Indexes: a unique index on `(OwnerId, lower(Name))` (name unique per owner; also serves the owner filter of "list my events", because the event limit keeps each owner's list tiny). No other index.
+> 8. Indexes: a unique index on `(OwnerId, lower(Name))` — serves "is this name already taken by this owner?" and, because it starts with `OwnerId`, also "list my events" (filter by owner). No other index.
 > 9. Writes `docs/features/events/data-model.md` (ER with the `EVENTS` entity, its entity table, the indexes table, the Migration plan). `erDiagram` validated per mermaid-check.
 > 10. Migration plan, Events module: `Event` gets `OwnerId`, `Date`, `Venue`, `CreatedOn`, `Version` and the new guards in `Create`; `EventsDbContext` gets the max lengths, `IsRowVersion()` and the index; migration `AddEventOwnerAndDetails` with its `dotnet ef` command. Expected operations: `AddColumn` × 4 (`Version` maps to the `xmin` system column, so no column is added), `migrationBuilder.Sql("CREATE UNIQUE INDEX …")` with `DROP INDEX` in `Down` (EF can't express `lower(Name)`). **Nothing under `src/` changed** — `implement-tasks` applies it later.
 > 11. Seeds: the dev seed keeps its five events, now owned by `DevelopmentAccount.Id` with dates covering every band of the list, plus one event of a second fixed account (SAD §5). Test fixtures: tests use `Event.Create(...)`. PII guard satisfied.
