@@ -6,7 +6,7 @@ agents: [explorer]
 description: >-
   Use to design the data model AND the EF Core change set that builds it in one
   pass — entities, EF configuration, indexes and the migration to add, not a vague
-  plan. Greenfield-first: reads PRD §4 (entity acceptance criteria) + sad.md §6.4 ER
+  plan. Greenfield-first: reads PRD §5 Acceptance criteria + sad.md §5 Building block view
   + the sequence diagrams, then writes docs/features/{slug}/data-model.md with the
   change set STAGED in its Migration plan section (nothing under src/ changes —
   implement-tasks applies it and runs dotnet ef migrations add when the feature is
@@ -40,7 +40,7 @@ Backend Lead.
 ## When to use
 
 - "data model for <slug>", "schema for <slug>", "generate migrations for <slug>".
-- After PRD + sad.md §6.4 (ER stub) + at least the critical sequences exist. Run after `complete-sequence-diagrams` so the skill knows every table the runtime needs.
+- After PRD + sad.md §5 Building block view + at least the critical sequences exist. Run after `complete-sequence-diagrams` so the skill knows every table the runtime needs.
 - `/design-data-model <slug>` — explicit invocation.
 - `/design-data-model <slug> --mode brownfield` — analyze the module's existing EF model (`Persistence/Migrations/{Module}DbContextModelSnapshot.cs`) and propose a delta.
 - `/design-data-model <slug> --drift-only` — just compare the domain layer against the current schema; no generation.
@@ -50,10 +50,10 @@ Backend Lead.
 
 - `<slug>` — same as for PRD / SAD.
 - **Gate (hard refuse if missing):**
-  - `docs/features/<slug>/PRD.md` — entities live in §4 user-story acceptance criteria.
-  - `docs/features/<slug>/sad.md` — §6.4 ER section provides the initial relationships.
+  - `docs/features/<slug>/PRD.md` — entities show up in §4 User stories and §5 Acceptance criteria.
+  - `docs/features/<slug>/sad.md` — §5 Building block view says which module owns each entity and what changes. The SAD has no ER diagram; `data-model.md` draws the first one.
   - If either is missing: STOP, suggest `/create-prd <slug>` or `/sdlc:architecture-design <slug>`.
-- Optional: the sequence diagrams in `sad.md §6` — each `writes/reads <entity>` note is an index candidate (one index per query, justified).
+- Optional: the sequence diagrams in `sad.md §6` — each `persists <Entity> (…)` / `reads <Entity> by …` note is an index candidate (one index per query, justified).
 - Optional: the domain layer (`src/SeatingPlanner.Modules.{Name}/Domain/*` + `Persistence/{Name}DbContext.cs`) — drift detection only.
 - **Convention source:** `docs/architecture-map.md` (from `sdlc:map-architecture`) — read its Conventions (Persistence, Migrations) and Data stores sections to learn **which module and schema** own the data and **how a migration is added and applied**, instead of re-scanning from scratch. The defaults below restate the same conventions. For **drift detection** specifically, `explorer` still reads the **actual entities and EF configuration** (the map gives layout; drift needs the real property source). Re-scan only if the map is absent or stale.
 
@@ -92,9 +92,9 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 3. **Read the architecture map for module and migration conventions (read-only).** Read `docs/architecture-map.md` (from `sdlc:map-architecture`) **first** — its Conventions (Persistence, Migrations) and Data stores sections tell you **which module and schema** own the data and **how a migration is added** (`dotnet ef migrations add … --context {Module}DbContext`, applied only by the MigrationService). This is an **apply-time hint** for `implement-tasks`, not a license to touch `src/` here. The map also gives module layout, saving a re-scan. If a module's existing code differs from the defaults above (e.g. it has `UpdatedOn`, or a uniqueness rule without a unique index), apply the defaults and **flag the divergence in the audit report** so the team can decide. Re-scan with `explorer` only if the map is absent or stale.
 
 4. **Read prereqs in this order:**
-   a. PRD §4 — extract entity candidates from acceptance criteria.
-   b. sad.md §6.4 — the initial ER stub (often `<!-- TBD: relationships -->`).
-   c. `sad.md §6` sequences — each `Note over API, DB: writes <table.column>` becomes a query requirement → an index candidate.
+   a. PRD §5 Acceptance criteria — extract entity candidates (and §4 User stories for context).
+   b. sad.md §5 Building block view — which module owns each entity and what changes (e.g. `Domain/Event.cs + OwnerId, Date (DateOnly?), Venue (string?)`). The SAD has no ER diagram; `data-model.md` draws the first one.
+   c. `sad.md §6` sequences — each note like `Note over S,D: persists Event (name, date, venue, new version)` or `reads Event by owner, sorted by date and name` becomes a query requirement → an index candidate.
    d. (Optional) the domain layer (`src/SeatingPlanner.Modules.{Name}/Domain/*` + `Persistence/{Name}DbContext.cs`) — if present, build a property-vs-column map for drift detection (the `explorer` agent reads the real source).
    e. (Brownfield only) the module's `Persistence/Migrations/{Module}DbContextModelSnapshot.cs` — read the current schema **offline** (no live DB connection).
 
@@ -136,7 +136,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 
 12. **Drift detection (always; `--drift-only` short-circuits to here) — keeps the model in sync with PRD + SAD.** Two checks:
     - **Schema-vs-source drift:** if the domain layer exists, run `dotnet ef migrations has-pending-model-changes --project src/SeatingPlanner.Modules.<Module> --startup-project src/SeatingPlanner.MigrationService --context <Module>DbContext` (in the Claude Code sandbox, `dotnet build -m:1` first and add `--no-build`), then map each property to a snapshot column and report `property-without-column` / `column-without-property` / `type-mismatch` / `nullability-mismatch`; **propose fixes** in the audit report (for the user to review — they enter the Migration plan only when accepted).
-    - **Model-vs-spec drift:** cross-check `data-model.md` against PRD §4 entity acceptance criteria + `sad.md` §6.4 ER — flag any entity/relationship in the PRD/SAD with no table, and any table with no PRD/SAD origin. Record both in the audit report.
+    - **Model-vs-spec drift:** cross-check `data-model.md` against PRD §5 Acceptance criteria + `sad.md` §5 Building block view — flag any entity/relationship in the PRD/SAD with no table, and any table with no PRD/SAD origin. Record both in the audit report.
 
 13. **Breaking changes — 3-step decomposition.** If a rename / drop / re-type is described:
     - Phase 1: add the new property nullable + dual-write from **app code** (not a DB trigger — DB stays dumb).
