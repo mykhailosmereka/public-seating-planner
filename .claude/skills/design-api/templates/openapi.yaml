@@ -31,7 +31,9 @@ paths:
   /api/<resources>:
     get:
       summary: <list ...>
+      # operationId = the slice's WithName, tag = the module.
       operationId: Get<Resources>
+      tags: [<Module>]
       parameters:
         # Invalid paging values fall back to the defaults instead of a 400 (as GetAttendees does).
         - in: query
@@ -53,6 +55,7 @@ paths:
     post:
       summary: <create ...>
       operationId: Create<Resource>
+      tags: [<Module>]
       # Add an Idempotency-Key header only when the PRD, the SAD or an ADR asks for safe client retries.
       requestBody:
         required: true
@@ -88,6 +91,37 @@ paths:
                 title: "<short reason>"
                 status: 409
                 detail: "<what the user can do; no names or other personal data>"
+
+  /api/<resources>/{<resource>Id}:
+    parameters:
+      - in: path
+        name: <resource>Id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      summary: <replace the details ...>
+      operationId: Update<Resource>
+      tags: [<Module>]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Update<Resource>Request" }
+            example:
+              name: "Test <Resource>"
+              version: 1234
+      responses:
+        "200":
+          description: Saved, with the new version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/<Resource>" }
+        # Not found, deleted or someone else's: always the same answer (ADR-0007).
+        "404":
+          $ref: "#/components/responses/Problem"
+        # The version is older than the saved one: nothing is saved.
+        "409":
+          $ref: "#/components/responses/Problem"
 
 components:
   securitySchemes:
@@ -130,7 +164,7 @@ components:
     # One schema per data-model.md entity. Every property traces to a column; copy its constraints.
     <Resource>:
       type: object
-      required: [id, name, status, description, createdOn]
+      required: [id, name, status, description, createdOn, version]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -141,6 +175,17 @@ components:
         # Nullable column — 3.1 style, NOT `nullable: true`. Always present, null when not set.
         description: { type: [string, "null"] }
         createdOn: { type: string, format: date-time }
+        # Only for an entity with a row version (xmin). The client sends it back when it updates.
+        version: { type: integer, format: int64 }
+
+    Update<Resource>Request:
+      type: object
+      required: [name, version]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 3, maxLength: 100 }
+        # The version the client last read; an older one → 409.
+        version: { type: integer, format: int64 }
 
     Create<Resource>Request:
       type: object

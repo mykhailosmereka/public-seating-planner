@@ -19,7 +19,7 @@ sequences — every event here maps to a publish or deliver message in a §6 dia
 ## Channel: in-process
 
 - **Publisher:** `<Module>` — the module that owns the data. It publishes after its own `SaveChangesAsync` succeeded.
-- **Consumers:** `<modules that handle it>` (docs/bc-map.md, Published / Consumes).
+- **Consumers:** `<modules that handle it>`, the same as under "Consumes" in `docs/bc-map.md`.
 - **Delivery:** through the in-memory channel; an event still in it when the Server stops is lost. The later outbox delivers at least once.
 - **Ordering:** don't rely on it.
 

@@ -1,3 +1,9 @@
+---
+paths:
+  - "src/SeatingPlanner.Modules.*/Features/**"
+  - "src/frontend/apps/web/src/features/**/api.ts"
+  - "docs/features/*/contracts/**"
+---
 # API contract rules — baseline
 
 <!-- Bootstrapped by .claude/skills/design-api on the first HTTP run. Edit freely. -->
@@ -24,6 +30,8 @@
 - `BearerAuth` global; only share links are public and declare explicit `security: []` (ADR-0005).
 - Lists paginate with `?page=&pageSize=` (default 25, max 100), wrapped in `{items, page, pageSize, totalCount}`. A short list may stay unpaged when the SAD says so.
 - JSON keys camelCase. Schema names use the domain language of `data-model.md` (`Event`, `CreateEventRequest`) — not a C# or EF type name, not a database error.
+- `operationId` = the slice's `WithName` (`UpdateEvent`), tag = the module (`Events`), path = `/api/{module}`.
+- An entity with a row version returns `version` (integer); its update request sends it back in the body, and an older version → `409` with nothing saved.
 - An `Idempotency-Key` header only when the PRD, the SAD or an ADR asks for safe client retries (state how long a key is remembered).
 - Statuses: `400` validation, including a duplicate name; `401` no/invalid token; `404` not found or someone else's data (never `403`, ADR-0007); `409` limit reached, stale save or read-only event; `429` rate limit; `5xx` server.
 
