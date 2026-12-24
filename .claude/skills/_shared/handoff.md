@@ -80,8 +80,8 @@ Rules for filling it:
 | `clarify-prd` | `docs/features/<slug>/PRD.md` (tightened) | `/sdlc:fix-term <slug>` ↳ or `/sdlc:architecture-design <slug>` |
 | `architecture-design` | `sad.md` (C4 §3/§5 + `target_surfaces`) + `adr/` | `/sdlc:complete-sequence-diagrams <slug>` |
 | `complete-sequence-diagrams` | `sad.md` §6 (flows + the `### Coverage: US/AC → flows` block) | `/design-data-model <slug>` |
-| `design-data-model` | `data-model.md` (with the staged Migration plan) | `/sdlc:api-forge <slug>` |
-| `api-forge` | `contracts/openapi.yaml` (+ `events.md`, `api-sync-report.md`) | `/sdlc:break-tasks <slug>` |
+| `design-data-model` | `data-model.md` (with the staged Migration plan) | `/design-api <slug>` |
+| `design-api` | `contracts/openapi.yaml` (+ `events.md`, `api-sync-report.md`) | `/sdlc:break-tasks <slug>` |
 | `break-tasks` | `tasks/` + `tasks.json` | `/sdlc:plan-tests <slug>` ↳ then `/sdlc:implement-tasks <slug>` |
 | `plan-tests` | `test-plan.md` (or `PRD.md` `## Test plan` for XS/S) | `/sdlc:implement-tasks <slug>` |
 | `implement-tasks` | the committed diff (code + tests) + `tasks/tracker.md` | `/sdlc:review-feature <slug>` |

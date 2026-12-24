@@ -33,7 +33,7 @@ After applying all `drop`-s and `save_as_oq`-migrations:
 This is create-prd's primary F6. Scan §5 AC text for the forbidden tokens in [`draft-generation.md`](./draft-generation.md) (HTTP verbs, URL paths, status numerics, `module.error_name` strings, JSON fragments, SQL/driver constructs). **List every hit**, one bullet per AC line:
 
 ```
-- **[F6 · implementation leak] AC-NN contains forbidden tokens** — line: "<verbatim snippet>"; hits: <token1>, <token2>; suggested: rewrite into business form (actor-observable outcome) OR move the HTTP/error/schema detail to `api-forge` or `decide-adr`.
+- **[F6 · implementation leak] AC-NN contains forbidden tokens** — line: "<verbatim snippet>"; hits: <token1>, <token2>; suggested: rewrite into business form (actor-observable outcome) OR move the HTTP/error/schema detail to `design-api` or `decide-adr`.
 ```
 
 Also flag any concrete technology name (datastore / broker / framework / library) appearing in §1–§3 — those belong to `architecture-design`.

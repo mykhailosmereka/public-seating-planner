@@ -61,7 +61,7 @@ Read the upstream files first. Then probe the draft against the edits-log along 
 
 One finding per gap.
 
-**F6 — AC implementation-leak.** Scan §5 AC text for **forbidden tokens**. AC describes business-observable outcome from the actor's perspective — the technical mapping lives in `api-forge` and `decide-adr`.
+**F6 — AC implementation-leak.** Scan §5 AC text for **forbidden tokens**. AC describes business-observable outcome from the actor's perspective — the technical mapping lives in `design-api` and `decide-adr`.
 
 Forbidden tokens (zero tolerance — list every hit):
 
@@ -74,7 +74,7 @@ Forbidden tokens (zero tolerance — list every hit):
 
 Roles from CONTEXT glossary and domain invariant **names** (e.g. «one seat per attendee», «a table holds at most its seats» — as natural-language phrases, not constraint names) are **allowed** — they are business terms.
 
-For each hit: cite the exact AC line and the offending token. Suggested resolution: rewrite into business form OR move the technical detail to `api-forge` / `decide-adr`.
+For each hit: cite the exact AC line and the offending token. Suggested resolution: rewrite into business form OR move the technical detail to `design-api` / `decide-adr`.
 
 Also flag any concrete technology name (datastore / broker / framework / library) appearing in §1–§3 — those belong to `architecture-design`.
 

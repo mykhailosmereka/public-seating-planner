@@ -6,7 +6,7 @@ updated_at: "2026-12-13"
 feature_size: M
 stage: "04-05"
 ticket: ""
-target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-derived) by api-forge, complete-sequence-diagrams, break-tasks, plan-tests, review-feature
+target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-derived) by design-api, complete-sequence-diagrams, break-tasks, plan-tests, review-feature
 ---
 
 # Software Architecture Document — events
@@ -130,7 +130,7 @@ Feature ADRs live in `docs/features/events/adr/` and continue the project's numb
 1. **UI architecture: SPA routed with React Router, server data through TanStack Query** — the first multi-screen feature sets the pattern: routes `/` (landing), `/events`, `/events/new`, `/events/:eventId`; feature-owned query and mutation hooks over the `api.ts` wrappers; a mutation invalidates the list and hub queries so they show the latest details (AC-04, AC-05, AC-08, AC-13). The SPA itself is ADR-0001. → [ADR-0009](adr/0009-react-router-and-tanstack-query-in-the-spa.md)
 2. **Event limit fixed at 1 inside Events, enforced under an advisory lock** — one internal `IEventLimit` returns 1; `CreateEvent` locks on the owner, counts and inserts in one transaction, so a double click or two tabs can't go over the limit (QG-2; AC-19, AC-20). The list response carries the limit and count for AC-18. Amends project ADR-0008 and closes PRD §8 OQ #2. → [ADR-0010](adr/0010-fixed-event-limit-in-events-under-advisory-lock.md)
 3. **Ownership enforced in every query, one access verdict for other contexts** — every Events slice loads by id **and** owner (`ICurrentAccount`), so not-yours, deleted and never-existed are the same "not found" (QG-1; AC-21). Other contexts get the same check through `IEventAccess` in `Events.Contracts` (project ADR-0007, implemented in this feature for AC-22). No new ADR: ADR-0005 and ADR-0007 already decide it.
-4. **Delete: hard delete, then `EventDeleted` over the in-memory channel; the outbox is a release gate** — Events deletes the row and publishes `EventDeleted(EventId)` after the commit (project ADR-0003). While nothing runs in production, losing an in-flight `EventDeleted` on a crash, or a failing handler that isn't retried, is accepted; the PostgreSQL outbox planned in ADR-0003 must exist before the first production release, because QG-3 (≥ 99.9% within 1 min) and AC-12's "deleted for good" depend on it (§11). No orphan-sweep query. Closes PRD §8 OQ #1. Inline: ADR-0003 already holds the decision; only the release gate is new.
+4. **Delete: hard delete, then `EventDeleted` over the in-memory channel; the outbox is a release gate** — Events deletes the row and publishes `EventDeleted(DeletedEventId)` after the commit (project ADR-0003). While nothing runs in production, losing an in-flight `EventDeleted` on a crash, or a failing handler that isn't retried, is accepted; the PostgreSQL outbox planned in ADR-0003 must exist before the first production release, because QG-3 (≥ 99.9% within 1 min) and AC-12's "deleted for good" depend on it (§11). No orphan-sweep query. Closes PRD §8 OQ #1. Inline: ADR-0003 already holds the decision; only the release gate is new.
 
 Each tactical decision in later sections should be traceable to one of these strategic seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11 Risks.
 
@@ -200,7 +200,7 @@ C4Container
 ## 6. Runtime view
 
 <!-- Seeded by architecture-design; complete-sequence-diagrams (stage 06) adds a flow for every
-     remaining critical flow / PRD §5 AC. Messages are semantic; endpoints and status codes arrive with api-forge. -->
+     remaining critical flow / PRD §5 AC. Messages are semantic; endpoints and status codes arrive with design-api. -->
 
 Participants are the §5 containers: `webfrontend`, `Server: Events API`, `seatingplannerdb`, `Other context modules`.
 
@@ -544,11 +544,11 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 | Error handling | ProblemDetails: 400 validation keyed `name` / `location` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
 | ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
 | Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
-| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
+| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (design-api picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
 | Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
 | Logging / privacy | Event name and location are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
 | Output encoding | Name and location are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
-| Integration events | `EventDeleted(EventId)` after the delete commits; `EventLimitReached(AccountId)` after a create refused for the limit; records in `Events.Contracts`, ids only. In-memory channel until the outbox (§4 choice 4). | project ADR-0003, `.claude/rules/backend-modules.md` |
+| Integration events | `EventDeleted(DeletedEventId)` after the delete commits (not `EventId`, which every integration event already has as its own id); `EventLimitReached(AccountId)` after a create refused for the limit; records in `Events.Contracts`, ids only. In-memory channel until the outbox (§4 choice 4). | project ADR-0003, `.claude/rules/backend-modules.md` |
 | Internationalisation | N/A — English only in the MVP | — |
 | Accessibility | Flows built from Base UI primitives in `@workspace/ui`; keyboard-only interaction tests plus an automated axe-core check (MPL-2.0, unmodified) in the Vitest component tests, run in CI; 0 critical violations. | PRD §6 NFR, here |
 | Observability | OpenTelemetry via `ServiceDefaults`; `SeatingPlanner.Events` meter (§7) | §7 |

@@ -136,14 +136,14 @@ Question:
   /seating-plans/{id}/share, Then API returns 409 with code seating_plan.no_tables».
   Hits: `POST`, `/seating-plans/{id}/share`, `409`, `seating_plan.no_tables`.
   Suggested: rewrite into business form (actor-observable outcome) — the
-  HTTP/error/schema detail moves to the API-contract stage (`/sdlc:api-forge`).
+  HTTP/error/schema detail moves to the API-contract stage (`/design-api`).
   How do you want to resolve it?
 
 Options:
   - label: "Rewrite into business form"
     description: "Skill rewrites AC-02 as «When the owner attempts to share the seating plan, Then the system blocks the sharing and names the at-least-one-table invariant», then asks once more on the new wording (last call)."
   - label: "Override"
-    description: "Skill keeps AC-02 unchanged and emits a bullet in §1 ¶4: «AC-02 implementation-leak — overridden by author, rationale: <your reason>». Use this only for a quoted glossary term; technical mapping belongs in the API-contract stage (`/sdlc:api-forge`)."
+    description: "Skill keeps AC-02 unchanged and emits a bullet in §1 ¶4: «AC-02 implementation-leak — overridden by author, rationale: <your reason>». Use this only for a quoted glossary term; technical mapping belongs in the API-contract stage (`/design-api`)."
 ```
 
 ## Anti-pattern: terse option labels

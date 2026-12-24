@@ -81,7 +81,7 @@ PM + Tech Lead (co-authors). PM drives goals / non-goals / KPIs; Tech Lead drive
 
 - **Skipping the interview front** and reconstructing the idea from the model's guess. Capture + deep-dive must actually fire `AskUserQuestion`.
 - **Naming concrete technologies in §1–§3** (a specific datastore, broker, framework, or library). The PRD is WHAT + WHY; technology choices belong to `architecture-design`.
-- **Implementation leak in AC** — HTTP/status/error-code/SQL detail. That mapping lives in `api-forge` and `decide-adr`.
+- **Implementation leak in AC** — HTTP/status/error-code/SQL detail. That mapping lives in `design-api` and `decide-adr`.
 - **Dispatching `general-purpose` instead of `critic`** without first checking availability. The critic agent carries the correct model/effort and clean context; fall back only on confirmed unavailability.
 - **Using inputs other than CONTEXT.md, idea-brief.md and the channels picked in step 4.** The PRD draws only from those.
 - **Inventing role names or domain terms** not in CONTEXT glossary. The glossary is canonical; the PRD never introduces new role names.

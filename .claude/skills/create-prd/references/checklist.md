@@ -28,7 +28,7 @@ In addition to the inline anti-patterns in SKILL.md:
 
 - **Skipping the interview front** — the idea must be captured in 1-3 sentences verbatim via `AskUserQuestion` before any drafting begins. Reconstructing the idea from the model's guess is a correctness failure, not a speed trade-off.
 - **Naming concrete technologies in §1–§3** — a specific datastore, broker, framework, or library. The PRD is WHAT + WHY; HOW lives in `architecture-design`.
-- **Implementation leak in AC** — HTTP verbs / URL paths / status-code numerics / `module.error_name` strings / JSON fragments / SQL constructs in §5 AC text. That mapping lives in `api-forge` (HTTP/schema/error-string) and `decide-adr` (DB-constraint decisions).
+- **Implementation leak in AC** — HTTP verbs / URL paths / status-code numerics / `module.error_name` strings / JSON fragments / SQL constructs in §5 AC text. That mapping lives in `design-api` (HTTP/schema/error responses) and `decide-adr` (DB-constraint decisions).
 - **Using inputs other than CONTEXT.md, idea-brief.md and the channels picked in step 4.** The PRD draws only from those.
 - **Propose without reading code** (when `Reference module code` channel was selected). The whole point of create-prd is grounding in real patterns.
 - **Accept AC without Given/When/Then.** «feature works» / «happy path» phrasing fails DoD. Regenerate into GWT before `AskUserQuestion`.
