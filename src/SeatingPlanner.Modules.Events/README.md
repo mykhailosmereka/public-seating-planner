@@ -3,7 +3,7 @@
 Module: `SeatingPlanner.Modules.Events`; contract: `SeatingPlanner.Modules.Events.Contracts`. So far an `Event` has only an id and a name, and the only slices are `CreateEvent`, `GetEvent` and `GetEvents`; date, venue, owner, status, archive, duplicate and delete are still to come (`docs/architecture-map.md` § Module inventory).
 
 ## Why this context
-Which occasions are planned, and their lifecycle. The event is the shared parent of the attendee list and the seating plans, and every context needs its owner and status. It holds no personal data.
+Which occasions are planned, and their lifecycle. The event is the shared parent of the attendee list and the seating plans, and every context needs its owner and status. Its name and venue are confidential, and may be personal data (people's names, a home address). It holds no attendee data.
 
 ## Vocabulary
 - **Event**: an occasion with name, date, venue, owner and status; the name is unique per owner.

@@ -6,9 +6,10 @@ description: >
   plugin, another project, a colleague) so it fits SeatingPlanner: translate it
   to English, drop "how it used to work" history, fix stale names and paths,
   replace foreign examples, tools and tech terms, make confusing labels clear,
-  tailor examples to this project, check consistency and look for other issues.
-  Works step by step: each step proposes its changes, waits for the user's
-  verification, then commits. Use it whenever the user wants to "import",
+  tailor examples to this project, check consistency, look for other issues,
+  then update the rest of the repo that still points at the old name or old
+  outputs. Works step by step: each step proposes its changes, waits for the
+  user's verification, then commits. Use it whenever the user wants to "import",
   "adapt", "localize", "clean up", "translate" or "make fit our project" a skill
   in .claude/skills, even if they only name the skill ("fix up the
   feature-interview skill", "this skill is from another repo, adapt it").
@@ -25,7 +26,7 @@ Project facts (stack, docs, vocabulary, git rules) are in [references/project.md
 ## Ground rules
 
 - **Keep the structure.** Don't add, remove, rename or reorder sections, phases or template headings unless the user asks. Change wording inside them. If a whole section becomes empty or meaningless (e.g. a section that only described history), propose removing it and say why, but let the user decide.
-- **Scope:** only the files of the skill being imported (`SKILL.md`, `templates/`, `references/`, `scripts/`, …). Other repo files are read for context, never edited by this skill.
+- **Scope:** steps 1-8 edit only the files of the skill being imported (`SKILL.md`, `templates/`, `references/`, `scripts/`, …); other repo files are read for context. Step 9 is the only step that edits files outside the skill.
 - **Ask, don't guess.** When a change depends on intent (a term may be the project's or may be foreign; a reference may be to a skill that exists elsewhere), list it as a question with your recommendation instead of applying it. Questions must stand on their own: quote the line and say where it is.
 - **Explain the why** in every proposal, in one line, in plain words. The user said "I don't understand your comment" once in the session this skill came from because a proposal used shorthand; show the concrete line and the concrete problem.
 - **Edit with the Edit tool**, not shell rewrites — files may have CRLF line endings, and shell tools silently change them. Note that the sandbox denies Bash writes under `.claude/skills/`, so Edit/Write are the only way anyway.
@@ -103,6 +104,15 @@ Cross-references inside the skill: numbered sections vs numbered phases (e.g. «
 ### 8. Look for other issues
 
 A final open review. Give the user **2-5 options, one line each**, ranked by value: leftovers the earlier steps missed, rules that conflict with `AGENTS.md` or `.claude/rules/`, instructions that reference files that don't exist, wording a junior would misread. Apply only the ones the user picks. Things the user explicitly decided to keep earlier stay as they are — don't re-offer them.
+
+### 9. Update the repo outside the skill
+
+The rest of the repo may still point at the skill as it was before the import: its old name (`generate-data-model`, `/sdlc:generate-data-model`), its old outputs, or files it used to write. Run this step last, once the skill's name and outputs are settled.
+- **Find.** Grep the old name and old command across `.claude/` (other skills, `_shared/`, agents, rules), `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md` and `docs/`, excluding the imported skill itself. Typical hits: handoff tables, size matrices, other skills that call it, architecture docs and feature SADs that tell it what to produce.
+- **Propose** each hit as `file:line` → new text, as in the step loop. Recommend leaving accepted ADRs (`docs/adr/`, `docs/features/*/adr/`) as written: they record a decision as it was made. Never edit files outside the repo (the plugin's own copy).
+- **Leftover outputs.** If the old skill wrote files or folders the adapted one no longer writes (e.g. `docs/features/<slug>/migrations/`), list them. Delete real content only after the user agrees. A folder holding only sandbox placeholders (`.claude/.cc-writes`, 0-byte read-only dotfiles) can't be deleted from the sandbox: give the user the command (`! rm -r <path>`).
+- **Verify.** Re-grep and report what is left, and why (e.g. "ADR-0004 keeps the old name on purpose").
+- **Commit.** Check `git diff -- <file>` first: a file that already had the user's own uncommitted changes would carry them into the commit, so leave such files uncommitted and say which ones, unless the user says otherwise. Commit the rest by name, e.g. `Point references at the <name> skill`.
 
 ## Finish
 

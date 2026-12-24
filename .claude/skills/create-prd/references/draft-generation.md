@@ -44,7 +44,7 @@ Checked by the critic's F6 and the pre-write regex scan:
 - **JSON fragments / payload bodies**: `{title, description}`, `{id, status: "draft"}`.
 - **SQL / DB constructs**: `UNIQUE(...)`, `FK`, raw `INSERT`/`SELECT`/`UPDATE`, constraint names — and any **driver/ORM-specific error type** (e.g. `Npgsql.PostgresException`, `DbUpdateException`).
 
-The technical mapping for all of these lives in `api-forge` (HTTP method/path/status, error-code strings, payload schemas) and `generate-data-model` / `decide-adr` (DB constructs). The PRD's AC is WHAT a user can observe, not HOW the system encodes it.
+The technical mapping for all of these lives in `api-forge` (HTTP method/path/status, error-code strings, payload schemas) and `design-data-model` / `decide-adr` (DB constructs). The PRD's AC is WHAT a user can observe, not HOW the system encodes it.
 
 ## Stack-agnostic hygiene for §1-§3
 

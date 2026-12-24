@@ -143,7 +143,7 @@ Each tactical decision in later sections should be traceable to one of these str
 ```
 src/SeatingPlanner.Modules.Events/
 ├── EventsModule.cs                 Add/Map; the /api/events group requires an authenticated caller
-├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?); name 3–100 after trim, venue ≤ 200
+├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?), CreatedOn (UTC); name 3–100 after trim, venue ≤ 200
 ├── Features/CreateEvent/           changed: owner from ICurrentAccount, limit lock + count (ADR-0010), name unique per owner
 ├── Features/GetEvents/             changed: owner filter, three-band order with the client's date, limit + count in the response
 ├── Features/GetEvent/              changed: owner filter (the hub's data)
@@ -518,7 +518,7 @@ Coverage: 8/8 user stories · 24/24 ACs — 0 non-runtime N/A.
 **Flags:**
 - `Critical flow 1` and `Critical flow 2` are bold labels, not `###` headings, and use the concrete §5 container names. They were left untouched, so converting them to the generic `###` form is a manual edit.
 - `Cross-cutting: deliver EventDeleted` has no retry and no dead-letter until the outbox exists. This is already decided (project ADR-0003, §4 choice 4, §11), so no new ADR is needed. The outbox release gate must add both.
-- Index hints for generate-data-model: Event by owner, sorted by date and name (list, landing, limit count); Event by id and owner (hub, edit, delete, verdict); unique owner + lower-cased name (create, rename); consuming contexts index their rows by event id.
+- Index hints for design-data-model: Event by owner, sorted by date and name (list, landing, limit count); Event by id and owner (hub, edit, delete, verdict); unique owner + lower-cased name (create, rename); consuming contexts index their rows by event id.
 - No participant outside §5: `<service> (consuming context)` and `<client>` are the §5 "Other context modules".
 
 ## 7. Deployment view
@@ -618,7 +618,7 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 | No `EventDeleted` handler in Attendees: deleting an event leaves its attendee rows (architecture map: orphaned attendees) | Medium | The Attendees feature adds an idempotent handler; AC-15 is met for attendees only then | Mykhailo Smereka |
 | One Server instance assumed: the integration-event channel and the edit rate limiter live in process memory | Low | Outbox and a shared rate-limit store before running more than one instance (§7) | Mykhailo Smereka |
 | PRD production measurements (periodic over-limit / duplicate-name count, periodic orphan check) cannot run before production | Low | Added with the first production release (§10 QG-2, QG-3) | Mykhailo Smereka |
-| Brownfield: stub rows in `events."Events"` have no owner; the Events migration history carries `AddAttendees` + `RemoveAttendees` from before the split | Low | The new migration gives existing rows the Development account as owner (Development-only data); generate-data-model reviews the EF-generated SQL | Mykhailo Smereka |
+| Brownfield: stub rows in `events."Events"` have no owner; the Events migration history carries `AddAttendees` + `RemoveAttendees` from before the split | Low | The new migration gives existing rows the Development account as owner (Development-only data); design-data-model reviews the EF-generated SQL | Mykhailo Smereka |
 | The Development account is seeded over its own event limit (five events, §5) | Low | Documented in §5; delete seed events to try create; they return on the next start | Mykhailo Smereka |
 
 **Accepted debt (acceptable in v1, plan to fix later):**

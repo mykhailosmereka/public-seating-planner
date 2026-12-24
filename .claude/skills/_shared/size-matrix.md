@@ -38,7 +38,7 @@ Artifact depth ∝ feature size. XS/S → minimal set; M+ → full.
 | ADRs (in `adr/`) — `architecture-design` / `decide-adr` | 2–4 typical | 5–12 typical |
 | sequence diagrams — `complete-sequence-diagrams` | every AC covered, detail collapsed | as many flows as the user-stories/ACs need — never a cap; XS/S may collapse detail but still cover every AC |
 | deployment view — `architecture-design` §7 | `<!-- N/A -->` if no infra change | yes |
-| data-model + migrations — `generate-data-model` | if DB touched | yes |
+| data-model + Migration plan — `design-data-model` | if DB touched | yes |
 | API contract (OpenAPI) — `api-forge` | yes | yes |
 | events — `api-forge` | if async | yes |
 | task breakdown + tasks.json — `break-tasks` | yes | yes |
