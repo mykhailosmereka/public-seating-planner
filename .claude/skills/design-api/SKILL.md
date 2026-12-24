@@ -16,7 +16,6 @@ description: >
   Hard gate: docs/features/{slug}/PRD.md. data-model.md is recommended but optional —
   without it the skill runs in scenario B (PRD + sequences only) and fills
   unresolved_origins in the sync report.
-  Renamed from define-api in v3.3.0; the legacy name is kept as a deprecation wrapper.
 triggers:
   - /sdlc:api-forge
 stage: "10"
@@ -159,7 +158,7 @@ If ≥3 flags appear in one run, pause, list them, and ask whether to continue o
 - **Inventing a field** with no origin in any input, or **silently dropping** one that left `data-model.md` (keep it with a `# stale` note and surface it — the human decides).
 - **Stack-specific schema or error names.** Schemas use the domain language from `data-model.md`; error codes are the neutral `module.error_name` convention — not a Go/TS/Python idiom and not tied to any driver's error type.
 - **Free-text errors** (`{"error": "failed"}`), `?v=2` query versioning, `nullable: true` (3.0 style — use `type: [string, null]`), offset pagination, or real PII in examples.
-- **Re-deriving the interface kind when `architecture-design` already declared it.** `target_surfaces` in `sad.md` is the primary signal — read it; the architecture-map derivation is the **fallback only** when the SAD/field is absent. Silently re-inferring HTTP-vs-events on every run is the double-derivation this skill's surface-awareness removes.
+- **Re-deriving the interface kind when `architecture-design` already declared it.** `target_surfaces` in `sad.md` is the primary signal — read it; the architecture-map derivation is the **fallback only** when the SAD/field is absent. Re-inferring HTTP-vs-events on every run can contradict what the SAD already decided.
 - **Hiding scenario B as if it were complete.** Scenario B is a valid state, not a half-baked one. `unresolved_origins` must be visible. Pretending the contract is fully typed when it isn't sets the team up for silent drift when the model arrives.
 
 ## Sources of best practices
