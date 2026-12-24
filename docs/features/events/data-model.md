@@ -1,8 +1,8 @@
 ---
-status: Draft
+status: Approved
 owner: "Mykhailo Smereka"
 reviewers: []
-updated_at: "2026-12-23"
+updated_at: "2026-12-24"
 feature_size: "M"
 stage: "07"
 ticket: ""
