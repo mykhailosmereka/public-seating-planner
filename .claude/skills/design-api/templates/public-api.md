@@ -1,4 +1,4 @@
-<!-- Template for api-forge — copied to docs/features/<slug>/contracts/public-api.md ONLY when  -->
+<!-- Template for design-api — copied to docs/features/<slug>/contracts/public-api.md ONLY when  -->
 <!-- the sad.md frontmatter `target_surfaces` includes `library-sdk`. This is the public        -->
 <!-- signatures/types surface derived from PRD acceptance criteria and sad.md §6 usage flows.   -->
 <!-- Every public function/type here maps to a PRD user story. Delete if surface is not         -->

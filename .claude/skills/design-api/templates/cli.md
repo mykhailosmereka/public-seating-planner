@@ -1,4 +1,4 @@
-<!-- Template for api-forge — copied to docs/features/<slug>/contracts/cli.md ONLY when the  -->
+<!-- Template for design-api — copied to docs/features/<slug>/contracts/cli.md ONLY when the  -->
 <!-- sad.md frontmatter `target_surfaces` includes `cli`. This is the command/flag/exit-code  -->
 <!-- surface derived from the PRD acceptance criteria and sad.md §6 flows. Every command here  -->
 <!-- maps to a §4 user story. Delete this file if the surface is not `cli`.                  -->

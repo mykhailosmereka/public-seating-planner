@@ -1,12 +1,12 @@
 # API contract rules — baseline
 
-<!-- Bootstrapped by sdlc/plugin/skills/api-forge on the first HTTP run. Edit freely. -->
-<!-- These rules are an opinionated default — see "Defaults" in SKILL.md. A team edit here, or an ADR, is the only way to deviate; api-forge reads this file on every run and records deviations in api-sync-report.md. -->
+<!-- Bootstrapped by .claude/skills/design-api on the first HTTP run. Edit freely. -->
+<!-- These rules are an opinionated default — see "Defaults" in SKILL.md. A team edit here, or an ADR, is the only way to deviate; design-api reads this file on every run and records deviations in api-sync-report.md. -->
 
 ## Where the contract lives
 
 - `docs/features/<slug>/contracts/openapi.yaml` is the source of truth for the HTTP surface. Handlers, clients, mocks and contract tests follow it — never the other way round.
-- The contract is **derived** (`data-model.md` + `sad.md` §6 sequences + `PRD.md` AC) by `/sdlc:api-forge <slug>`. After a hand edit or an upstream change, run `/sdlc:api-forge <slug> --reconcile` so `api-sync-report.md` stays true.
+- The contract is **derived** (`data-model.md` + `sad.md` §6 sequences + `PRD.md` AC) by `/design-api <slug>`. After a hand edit or an upstream change, run `/design-api <slug> --reconcile` so `api-sync-report.md` stays true.
 - `info.version` bumps only with an explicit CHANGELOG line, never silently.
 
 ## Hard rules

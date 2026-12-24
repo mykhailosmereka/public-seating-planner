@@ -1,4 +1,4 @@
-# Template for api-forge — copied to docs/features/<slug>/contracts/openapi.yaml, then DERIVED:
+# Template for design-api — copied to docs/features/<slug>/contracts/openapi.yaml, then DERIVED:
 #   fields + constraints  ← data-model.md (every field traces to a column; copy maxLength/pattern/enum)
 #   error responses       ← sad.md §6 sequence alt-branches (one response per branch)
 #   endpoint list + shape ← PRD.md §4 user stories / §5 acceptance criteria
