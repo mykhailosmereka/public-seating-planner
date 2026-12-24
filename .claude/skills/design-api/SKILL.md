@@ -9,7 +9,7 @@ description: >
   HTTP path, first run only — a baseline .claude/rules/openapi.md so later code
   follows the same API conventions. Triggers on "api for {slug}", "openapi for {slug}",
   "API contract for {slug}", "lock the interface for {slug}", "events for {slug}",
-  "/sdlc:api-forge {slug}", "контракт API для {slug}", "OpenAPI для {slug}", "опиши ендпоінти".
+  "/sdlc:api-forge {slug}", "describe the endpoints for {slug}".
   The contract is never hand-written: it is a derived function of data-model.md (typed
   fields + constraints), sad.md §6 sequence diagrams (error branches, async actors), and
   PRD.md acceptance criteria.
