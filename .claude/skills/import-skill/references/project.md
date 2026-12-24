@@ -10,7 +10,7 @@ Bounded contexts (one backend module each): Accounts, Subscriptions, Events, Att
 
 Vocabulary to use in examples (see `docs/bc-map.md` "Contexts at a glance" and "Glossary"): Event, Owner, Attendee, Attendee list, Group, Couple, Rule, Seating plan, Table, Seat, Assignment, Broken rule, Share link, Suggestion, Seating wishes, Tier, Limit, AI credit.
 
-Good example scenarios: printable/venue handouts, seating constraints (keep a couple together, keep two people apart), importing an attendee list, AI seating suggestions with credits, last-minute changes on the event day, large events (500 attendees) vs small dinners.
+Good example scenarios: printable/location handouts, seating constraints (keep a couple together, keep two people apart), importing an attendee list, AI seating suggestions with credits, last-minute changes on the event day, large events (500 attendees) vs small dinners.
 
 ## Stack (for tech-term lists and examples)
 

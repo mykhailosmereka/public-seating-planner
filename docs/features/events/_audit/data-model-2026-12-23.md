@@ -25,7 +25,7 @@ The entity, the EF configuration and the edited migration were built in a throwa
 ## Drift: model vs spec
 - Every entity in PRD §5 and SAD §5 has a table, and every table has an origin in them.
 - **`CreatedOn` was not in SAD §5.** It comes from the repo convention and the PRD §7 KPI. Resolved: added to SAD §5.
-- **"Holds no personal data" was out of date.** `docs/bc-map.md` § Events and `src/SeatingPlanner.Modules.Events/README.md` said that events hold none, while PRD §6.1 and SAD §2 treat name and venue as confidential personal data. Resolved by the user's decision: both labels stay, and the bc-map and the README now say so.
+- **"Holds no personal data" was out of date.** `docs/bc-map.md` § Events and `src/SeatingPlanner.Modules.Events/README.md` said that events hold none, while PRD §6.1 and SAD §2 treat name and location as confidential personal data. Resolved by the user's decision: both labels stay, and the bc-map and the README now say so.
 
 ## Breaking changes decomposed
 - `OwnerId` and `CreatedOn` (new required columns): add nullable → backfill → make required, in one migration (reason above).

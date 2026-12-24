@@ -126,11 +126,11 @@ It is separate from Subscriptions because it changes different state: `AccountRe
 It is separate from Attendees because the two change different state and are not always linked:
 - an event exists without attendees, and editing the attendee list never changes the event;
 - archiving, duplicating or deleting an event never changes an attendee by itself (duplication copies them only if the user chooses to);
-- the attendee list has rules of its own (groups, seating rules, import, the attendee limit) and holds the attendees' personal data. The event holds no attendee data, but its name and venue are confidential and may be personal data (people's names, a home address).
+- the attendee list has rules of its own (groups, seating rules, import, the attendee limit) and holds the attendees' personal data. The event holds no attendee data, but its name and location are confidential and may be personal data (people's names, a home address).
 
 **Contents**
-- `Event`: name, date (optional), venue (optional), owner account, status (`Active`, `Archived`).
-- Only the name is required to create an event; the owner adds the date and venue once they know them. Every context must handle an event without a date or venue.
+- `Event`: name, date (optional), location (optional), owner account, status (`Active`, `Archived`).
+- Only the name is required to create an event; the owner adds the date and location once they know them. Every context must handle an event without a date or location.
 - The date is one calendar day, with no time and no time zone. Past dates are allowed.
 - Only the owner can see or change an event. For any other account it does not exist.
 - Event names are unique per owner (trimmed, case-insensitive), across all of the owner's events, archived ones included; different owners may use the same name.

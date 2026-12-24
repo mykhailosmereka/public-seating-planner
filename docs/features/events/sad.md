@@ -20,7 +20,7 @@ target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-deriv
 
 ## 1. Introduction and goals
 
-**Intent.** Turn the Events stub (id and name only) into a real, private parent for every other context. An **account** creates an event by giving only its name and becomes its **owner**; the date and venue are added once known. The owner sees their event list and each **event hub**, edits and deletes events, and is told about the **event limit** before trying to go over it. Events answers the other contexts' "may this account see or change this event" question (project [ADR-0007](../../adr/0007-event-access-verdict.md)) and announces every deletion so they remove their data. Built inside the existing Events module and the existing SPA; no new deployable (PRD §1, §2; committed approach: Name-First, Fill-In-Later).
+**Intent.** Turn the Events stub (id and name only) into a real, private parent for every other context. An **account** creates an event by giving only its name and becomes its **owner**; the date and location are added once known. The owner sees their event list and each **event hub**, edits and deletes events, and is told about the **event limit** before trying to go over it. Events answers the other contexts' "may this account see or change this event" question (project [ADR-0007](../../adr/0007-event-access-verdict.md)) and announces every deletion so they remove their data. Built inside the existing Events module and the existing SPA; no new deployable (PRD §1, §2; committed approach: Name-First, Fill-In-Later).
 
 **Top-3 quality goals (1-liners; full scenarios in §10):**
 
@@ -68,13 +68,13 @@ Source: [`docs/architecture-map.md`](../../architecture-map.md) § Stack (reflec
 - Dependencies: permissive licenses only (`AGENTS.md` § Dependencies), `node tools/check-licenses.mjs` after any package change, lock files committed.
 
 **Regulatory / external.**
-- Event name and venue are **confidential** personal data: they may contain people's names and a home address (PRD §6.1). No specific regulation is named in the PRD.
+- Event name and location are **confidential** personal data: they may contain people's names and a home address (PRD §6.1). No specific regulation is named in the PRD.
 - Security review required before release (PRD §6.1).
 - Share links remain the only anonymous endpoints (ADR-0005); every Events endpoint requires a signed-in account.
 
 ## 3. Context and scope
 
-SeatingPlanner lets an account plan seating for its occasions; the Events context holds the occasion itself: its owner, name, optional date and venue, and the limit on how many an account may hold. This feature draws the trust boundary around the **owner**: only the account that created an event can reach it, through the SPA or through any other context, and every other context depends on Events' answer instead of applying the owner rule itself (project ADR-0007). Deleting an event crosses the boundary the other way: Events announces it and each context removes its own data.
+SeatingPlanner lets an account plan seating for its occasions; the Events context holds the occasion itself: its owner, name, optional date and location, and the limit on how many an account may hold. This feature draws the trust boundary around the **owner**: only the account that created an event can reach it, through the SPA or through any other context, and every other context depends on Events' answer instead of applying the owner rule itself (project ADR-0007). Deleting an event crosses the boundary the other way: Events announces it and each context removes its own data.
 
 **External systems (in / out):**
 
@@ -87,7 +87,7 @@ SeatingPlanner lets an account plan seating for its occasions; the Events contex
 | Subscriptions context | System (internal, planned) | Will own the event limit; until it exists the limit is fixed at 1 inside Events (PRD §1 override, §4) |
 | Amazon Cognito | System (external, planned) | Will sign the account in (JWT, ADR-0005); in Development a fixed account is signed in instead |
 
-Trust boundary: the Server trusts only the account from `ICurrentAccount`; event ids, names and venues from the client are untrusted input (owner never taken from the request; name and venue always rendered as plain text).
+Trust boundary: the Server trusts only the account from `ICurrentAccount`; event ids, names and locations from the client are untrusted input (owner never taken from the request; name and location always rendered as plain text).
 
 **C4 Context (L1):**
 
@@ -95,7 +95,7 @@ Trust boundary: the Server trusts only the account from `ICurrentAccount`; event
 C4Context
     title Events feature — System Context
 
-    Person(account, "Account (owner of its events)", "Creates an event by name, fills in date and venue later, edits, lists and deletes its events")
+    Person(account, "Account (owner of its events)", "Creates an event by name, fills in date and location later, edits, lists and deletes its events")
 
     System(events, "SeatingPlanner — Events", "Owned events, event limit, access verdict for other contexts, deletion announcements")
     System(attendees, "Attendees context", "Attendee list per event; exists, not yet gated by the verdict")
@@ -143,11 +143,11 @@ Each tactical decision in later sections should be traceable to one of these str
 ```
 src/SeatingPlanner.Modules.Events/
 ├── EventsModule.cs                 Add/Map; the /api/events group requires an authenticated caller
-├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Venue (string?), CreatedOn (UTC); name 3–100 after trim, venue ≤ 200
+├── Domain/Event.cs                 + OwnerId, Date (DateOnly?), Location (string?), CreatedOn (UTC); name 3–100 after trim, location ≤ 200
 ├── Features/CreateEvent/           changed: owner from ICurrentAccount, limit lock + count (ADR-0010), name unique per owner
 ├── Features/GetEvents/             changed: owner filter, three-band order with the client's date, limit + count in the response
 ├── Features/GetEvent/              changed: owner filter (the hub's data)
-├── Features/UpdateEventDetails/    new: replaces name, date and venue together; version-checked, a stale save → 409 (xmin, §8)
+├── Features/UpdateEventDetails/    new: replaces name, date and location together; version-checked, a stale save → 409 (xmin, §8)
 ├── Features/DeleteEvent/           new: hard delete, then EventDeleted
 ├── Access/EventAccess.cs           internal IEventAccess: same id + owner check as the slices
 ├── Limits/FixedEventLimit.cs       internal IEventLimit: returns 1 (ADR-0010)
@@ -167,7 +167,7 @@ src/frontend/apps/web/src/
 **Shape decisions (inline):**
 - **No `Status` column yet.** Archive is a non-goal (PRD §3); the archive feature adds the column and its migration.
 - **`EventAccessResult.ReadOnly` is defined now** (project ADR-0007) but not returned until archive exists, so consumers map all three results from day one.
-- **One update slice** replaces name, date and venue together; clearing the date or venue sends an empty value (AC-05). The request carries the version the client last read; a stale save is refused (§8).
+- **One update slice** replaces name, date and location together; clearing the date or location sends an empty value (AC-05). The request carries the version the client last read; a stale save is refused (§8).
 - **Typed-name delete confirmation is UI-only.** The API's delete takes no name; the confirmation protects the owner from a misclick, ownership already protects the event. A future mobile client builds the same dialog.
 - **Dev seed keeps its five events**, now owned by `DevelopmentAccount.Id` and given dates that cover every band of the list order (undated, upcoming, today, past), so the list can be tried in Development. The seed also adds one event owned by a second fixed account, which the Development sign-in never sees, so "not found" for another owner's event (AC-21) can be tried by opening its id. Consequence: the Development account starts over its own event limit, so create shows as unavailable there until seeded events are deleted; the seed re-adds missing seed rows on every start, bypassing the limit, so deleted seed events come back after a restart. The migration gives existing stub rows the Development account as owner (Development-only data).
 - **List order** (AC-09): the server sorts in SQL using the calendar date the client sends with the list request (the SPA sends its local date), falling back to the server's UTC date when none is sent. A client's date only reorders its own events.
@@ -233,7 +233,7 @@ sequenceDiagram
             Api-->>Web: refused, you already have an event with this name
             Web-->>Account: message next to the name
         else under the limit and name free
-            Api->>Db: insert the event with the caller as owner, no date, no venue
+            Api->>Db: insert the event with the caller as owner, no date, no location
             Db-->>Api: committed, or a unique-name violation from a race
             Api-->>Web: created event id, or the same duplicate-name refusal
             Web-->>Account: opens the event hub
@@ -256,17 +256,17 @@ sequenceDiagram
     participant D as <data-store>
 
     Note over U,UI: Precondition: the owner has the event hub open, with the details and the version it last read
-    U->>UI: changes the name, date or venue (an empty date or venue clears it) and saves
-    UI->>S: update details with name, date, venue and the version last read
+    U->>UI: changes the name, date or location (an empty date or location clears it) and saves
+    UI->>S: update details with name, date, location and the version last read
     S->>S: count the edit against the account's per-minute edit budget
     alt more than 10 edits by this account in the current minute
         S-->>UI: refused, too many edits
         UI-->>U: try again shortly, nothing saved
     else within the edit budget
-        S->>S: trim and check the name is 3 to 100 characters and the venue at most 200
+        S->>S: trim and check the name is 3 to 100 characters and the location at most 200
         Note over S: a past date is accepted, the date is one calendar day with no time
-        alt name or venue invalid
-            S-->>UI: refused, keyed to the name or the venue
+        alt name or location invalid
+            S-->>UI: refused, keyed to the name or the location
             UI-->>U: message next to the field, nothing saved
         else input valid
             S->>D: load the event where id and owner match, and look for another of the owner's events with the same name ignoring case
@@ -278,8 +278,8 @@ sequenceDiagram
                 S-->>UI: refused, you already have an event with this name
                 UI-->>U: message next to the name, nothing saved
             else event found and name free
-                S->>D: save name, date and venue only if the row still has the version the client read
-                Note over S,D: persists Event (name, date, venue, new version), unique per owner and lower-cased name
+                S->>D: save name, date and location only if the row still has the version the client read
+                Note over S,D: persists Event (name, date, location, new version), unique per owner and lower-cased name
                 alt row version differs from the one the client read
                     D-->>S: version conflict, nothing saved
                     S-->>UI: refused as stale
@@ -294,7 +294,7 @@ sequenceDiagram
                     D-->>S: committed with a new version
                     S-->>UI: updated details and new version
                     UI->>UI: refresh the cached event list and hub
-                    UI-->>U: hub and list show the new details, or Date not set and Venue not set when cleared
+                    UI-->>U: hub and list show the new details, or Date not set and Location not set when cleared
                 end
             end
         end
@@ -322,8 +322,8 @@ sequenceDiagram
     Note over S,D: reads Event by owner, sorted by date and name, today counts as upcoming (informs data-model indexes)
     D-->>S: the owner's events
     S->>S: add the event limit and the owner's current count
-    S-->>UI: events with name, date and venue, plus the limit and the count
-    UI-->>U: each row shows its date and venue, or Date not set and Venue not set
+    S-->>UI: events with name, date and location, plus the limit and the count
+    UI-->>U: each row shows its date and location, or Date not set and Location not set
     alt count has reached the limit
         UI-->>U: create shown as unavailable before anything is entered, the Free tier allows 1 event and deleting the existing event frees its place
     else under the limit
@@ -354,8 +354,8 @@ sequenceDiagram
         S-->>UI: not found, the same answer in every case
         UI-->>U: event not found
     else the owner's event
-        S-->>UI: name, date, venue and version
-        UI-->>U: hub shows the name, the date and venue or Date not set and Venue not set, and entry points for attendees and seating plans marked coming soon
+        S-->>UI: name, date, location and version
+        UI-->>U: hub shows the name, the date and location or Date not set and Location not set, and entry points for attendees and seating plans marked coming soon
     end
     Note over U,UI: Postcondition: nothing changed
 ```
@@ -489,13 +489,13 @@ sequenceDiagram
 | US-07 | `View the event list`, `Critical flow 1: create an event within the limit` | flow | |
 | US-08 | `Open the event hub`, `Edit event details`, `Critical flow 2: delete an event and announce it`, `Access verdict for other contexts` | flow | |
 | AC-01 | `Critical flow 1: create an event within the limit` | flow | |
-| AC-02 | `Critical flow 1: create an event within the limit`, `Edit event details` | branch | `alt name invalid` (create), `alt name or venue invalid` (rename) |
+| AC-02 | `Critical flow 1: create an event within the limit`, `Edit event details` | branch | `alt name invalid` (create), `alt name or location invalid` (rename) |
 | AC-03 | `Critical flow 1: create an event within the limit`, `Edit event details` | branch | `else same name already used by this owner` (create), `else another event of this owner has the same name` and `else same name committed by a racing request` (rename) |
 | AC-03b | `Critical flow 1: create an event within the limit` | branch | `else under the limit and name free`: the name is looked up among the caller's own events only |
 | AC-04 | `Edit event details` | branch | `else saved` |
 | AC-05 | `Edit event details` | branch | `else saved`: an empty date clears it, list and hub show Date not set |
 | AC-06 | `Edit event details` | flow | note on the validation step: a past date is accepted, one calendar day with no time |
-| AC-07 | `Edit event details` | branch | `alt name or venue invalid` |
+| AC-07 | `Edit event details` | branch | `alt name or location invalid` |
 | AC-07b | `Edit event details` | branch | `alt more than 10 edits by this account in the current minute` |
 | AC-08 | `Edit event details` | branch | `alt row version differs from the one the client read` |
 | AC-09 | `View the event list` | flow | |
@@ -527,7 +527,7 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 
 **Monitoring:**
 - Latency: ASP.NET Core's built-in `http.server.request.duration` histogram, per route, through `ServiceDefaults` OpenTelemetry into the Aspire dashboard; p95 per operation is read from it (PRD §6 NFR).
-- Events meter `SeatingPlanner.Events` (`System.Diagnostics.Metrics`, no package): counters `events.created`, `events.create_refused` (tag `reason` = `limit` | `name`), `events.deleted`, `events.edit_rate_limited`. Counters carry no event names or venues (§8).
+- Events meter `SeatingPlanner.Events` (`System.Diagnostics.Metrics`, no package): counters `events.created`, `events.create_refused` (tag `reason` = `limit` | `name`), `events.deleted`, `events.edit_rate_limited`. Counters carry no event names or locations (§8).
 - Tracing: existing ASP.NET Core and dispatcher spans; handler failures are already logged and traced by the dispatcher (ADR-0003).
 - Alerts: none — Development has no alerting stack; alerting arrives with the first production deployment (AWS, not in code yet).
 
@@ -541,13 +541,13 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 |---|---|---|
 | Authentication | Caller from `ICurrentAccount` only; the `/api/events` group requires an authenticated caller, so without a scheme (outside Development) it refuses instead of answering. The owner is never read from the request. | project ADR-0005, `.claude/rules/backend-modules.md` |
 | Authorization | Every slice loads by id **and** owner; not yours, deleted and never existed all give the same 404 ProblemDetails. `IEventAccess` reuses that check (`NotFound` for another owner). | project ADR-0007, `.claude/rules/events.md` |
-| Error handling | ProblemDetails: 400 validation keyed `name` / `venue` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
+| Error handling | ProblemDetails: 400 validation keyed `name` / `location` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
 | ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
 | Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
 | Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
 | Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
-| Logging / privacy | Event name and venue are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
-| Output encoding | Name and venue are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
+| Logging / privacy | Event name and location are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
+| Output encoding | Name and location are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
 | Integration events | `EventDeleted(EventId)` after the delete commits; `EventLimitReached(AccountId)` after a create refused for the limit; records in `Events.Contracts`, ids only. In-memory channel until the outbox (§4 choice 4). | project ADR-0003, `.claude/rules/backend-modules.md` |
 | Internationalisation | N/A — English only in the MVP | — |
 | Accessibility | Flows built from Base UI primitives in `@workspace/ui`; keyboard-only interaction tests plus an automated axe-core check (MPL-2.0, unmodified) in the Vitest component tests, run in CI; 0 critical violations. | PRD §6 NFR, here |
@@ -580,8 +580,8 @@ QG-1 to QG-3 expand the §1 top-3 goals; QG-4 to QG-6 are the remaining PRD §6 
 
 **QG-1. Privacy of owned events** (AC-21, AC-22; PRD §6.1)
 - **When:** account B opens, changes or deletes an event owned by account A, or an event that was deleted; or another module asks `IEventAccess` about A's event for account B.
-- **Then:** B gets the same 404 ProblemDetails (and the same `NotFound` verdict) as for an id that never existed, and nothing changes; A gets `Allowed`. Event names and venues never appear in logs, traces, metric tags, error details or integration events.
-- **How verify:** per-slice integration tests on real PostgreSQL (`tests/SeatingPlanner.Modules.Events.Tests`, Testcontainers) asserting the not-yours and deleted responses equal the never-existed response; `IEventAccess` tests for every result in both modes; a capturing-logger test that a create, edit and delete write no name or venue to log output.
+- **Then:** B gets the same 404 ProblemDetails (and the same `NotFound` verdict) as for an id that never existed, and nothing changes; A gets `Allowed`. Event names and locations never appear in logs, traces, metric tags, error details or integration events.
+- **How verify:** per-slice integration tests on real PostgreSQL (`tests/SeatingPlanner.Modules.Events.Tests`, Testcontainers) asserting the not-yours and deleted responses equal the never-existed response; `IEventAccess` tests for every result in both modes; a capturing-logger test that a create, edit and delete write no name or location to log output.
 
 **QG-2. Integrity under concurrency** (AC-03, AC-19, AC-20)
 - **When:** an account with no events submits two creates at the same moment; or one owner saves the same name (differing in case or spaces) from two requests at once.
@@ -638,8 +638,8 @@ Domain terms are canonical in [`CONTEXT.md`](CONTEXT.md) § Glossary (one-line s
 |---|---|
 | account | One signed-in person's identity, which owns its events and whose tier sets the event limit. Not an owner in general, not an attendee. |
 | owner | The account that created an event and the only account that can see or change it; for any other account the event does not exist. |
-| event | An occasion one account owns and plans seating for, with a name and, once known, one calendar date and a venue. Not an integration event. |
-| event hub | The owner's home screen for one event: name, date, venue and entry points for attendees and seating plans (coming soon). Holds no data of its own. |
+| event | An occasion one account owns and plans seating for, with a name and, once known, one calendar date and a location. Not an integration event. |
+| event hub | The owner's home screen for one event: name, date, location and entry points for attendees and seating plans (coming soon). Holds no data of its own. |
 | event limit | The most events one account may own at the same time (1 on the Free tier); deleting an event frees its place. |
 | delete | Removing an event for good with everything planned for it in other contexts; no undo. Not archive. |
 | archive | (Not in this feature) moving an event to a final read-only state; still counts toward the limit. |
