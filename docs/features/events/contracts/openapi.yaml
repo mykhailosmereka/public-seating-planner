@@ -1,0 +1,373 @@
+# Derived by /design-api from data-model.md, sad.md §6 and PRD.md §4-§5. Don't edit by hand without
+# running /design-api events --reconcile afterwards. Field origins: api-sync-report.md.
+openapi: 3.1.0
+
+info:
+  title: Events API
+  version: 0.1.0
+  description: |
+    Lets an account create an event by giving only its name, and add the date and location once they
+    are known. The attendee list, seating plans and the Seating Assistant all belong to an event, so
+    nothing else in SeatingPlanner can start without one.
+
+    An event is visible only to its owner, the signed-in account that created it. For any other
+    account it doesn't exist: the answer is the same 404 as for an id that never existed.
+
+    A request body that can't be read (broken JSON, a `date` that isn't a calendar date, an update
+    without all its fields) is a mistake in the client and gets a 400 without `errors`.
+
+servers:
+  - url: /
+    description: Same address as the web app
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Events
+    description: An account's own events
+
+paths:
+  /api/events:
+    get:
+      summary: List the caller's events, with the event limit
+      description: |
+        Undated events first, by name; then events dated `today` or later, nearest first; then past
+        events, most recent first. Events on the same date are ordered by name.
+
+        Not paged: the event limit keeps the list short. Creating is possible while `totalCount` is
+        below `eventLimit`.
+      operationId: GetEvents
+      tags: [Events]
+      parameters:
+        - in: query
+          name: today
+          description: |
+            The caller's local calendar date. It only decides which events count as upcoming. When it
+            is missing or not a date, the server's UTC date is used.
+          schema: { type: string, format: date }
+          example: "2027-06-01"
+      responses:
+        "200":
+          description: The caller's events; an empty list when there are none
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventList" }
+              example:
+                items:
+                  - id: "01a1ca7a-0000-7000-8000-000000000001"
+                    name: "Test Event"
+                    date: "2027-06-14"
+                    location: null
+                totalCount: 1
+                eventLimit: 1
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+    post:
+      summary: Create an event from its name
+      description: |
+        The caller becomes the owner. The event starts without a date and location.
+
+        The event limit is checked before the name's uniqueness, so an account at its limit always
+        gets the 409.
+      operationId: CreateEvent
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEventRequest" }
+            example:
+              name: "Test Event"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+              example:
+                id: "01a1ca7a-0000-7000-8000-000000000001"
+                name: "Test Event"
+                date: null
+                location: null
+                version: 1234
+        "400":
+          description: The name is not 3 to 100 characters, or the caller already has an event with this name
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ValidationProblemDetails" }
+              examples:
+                nameLength:
+                  summary: Name too short or too long
+                  value:
+                    title: "One or more validation errors occurred."
+                    status: 400
+                    errors:
+                      name: ["Event name must be between 3 and 100 characters."]
+                nameTaken:
+                  summary: Name already used by this owner
+                  value:
+                    title: "One or more validation errors occurred."
+                    status: 400
+                    errors:
+                      name: ["You already have an event named 'Test Event'."]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: The caller is at the event limit; nothing is saved
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+              example:
+                title: "Event limit reached"
+                status: 409
+                detail: "The Free tier allows 1 event. Delete your existing event to free its place."
+
+  /api/events/{eventId}:
+    parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema: { type: string, format: uuid }
+        example: "01a1ca7a-0000-7000-8000-000000000001"
+
+    get:
+      summary: Get one of the caller's events
+      operationId: GetEvent
+      tags: [Events]
+      responses:
+        "200":
+          description: The event's details and current version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+              example:
+                id: "01a1ca7a-0000-7000-8000-000000000001"
+                name: "Test Event"
+                date: "2027-06-14"
+                location: "Test Hall"
+                version: 1234
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/EventNotFound" }
+
+    put:
+      summary: Replace an event's name, date and location
+      description: |
+        Replaces all three together: always send every field, and `null` to clear the date or location.
+        On any error nothing is saved.
+
+        Limited to 10 requests per account per minute. Refused requests count too.
+      operationId: UpdateEventDetails
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEventDetailsRequest" }
+            example:
+              name: "Test Event"
+              date: "2027-06-14"
+              location: "Test Hall"
+              version: 1234
+      responses:
+        "200":
+          description: Saved; returns the new details and the new version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+              example:
+                id: "01a1ca7a-0000-7000-8000-000000000001"
+                name: "Test Event"
+                date: "2027-06-14"
+                location: "Test Hall"
+                version: 1235
+        "400":
+          description: |
+            The name is not 3 to 100 characters, the location is over 200 characters, or another of the
+            caller's events already has this name
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ValidationProblemDetails" }
+              examples:
+                nameTaken:
+                  summary: Name already used by another of this owner's events
+                  value:
+                    title: "One or more validation errors occurred."
+                    status: 400
+                    errors:
+                      name: ["You already have an event named 'Test Event'."]
+                locationTooLong:
+                  summary: Location too long
+                  value:
+                    title: "One or more validation errors occurred."
+                    status: 400
+                    errors:
+                      location: ["Location can be at most 200 characters."]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/EventNotFound" }
+        "409":
+          description: |
+            `version` is older than the saved one: the event was changed since the caller read it. Load
+            it again to get the latest details and version.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+              example:
+                title: "This event was changed elsewhere"
+                status: 409
+                detail: "Nothing was saved. Load the event again to see the latest details."
+        "429":
+          description: More than 10 edits by this account in the current minute
+          headers:
+            Retry-After:
+              description: Seconds until the next edit is allowed
+              schema: { type: integer, minimum: 0 }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+              example:
+                title: "Too many changes. Try again shortly."
+                status: 429
+
+    delete:
+      summary: Delete an event for good
+      description: |
+        Can't be undone, and frees the event's place in the event limit. The other contexts then remove
+        their own data for the event (`EventDeleted`, see events.md).
+
+        Asking the owner to type the event's name is up to the client; the API doesn't check it.
+      operationId: DeleteEvent
+      tags: [Events]
+      responses:
+        "204":
+          description: Deleted
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/EventNotFound" }
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: No valid sign-in
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+          example:
+            title: "Unauthorized"
+            status: 401
+
+    EventNotFound:
+      description: No such event, it was deleted, or it belongs to another account; always the same answer
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
+          example:
+            title: "Event not found"
+            status: 404
+            detail: "No event with id '01a1ca7a-0000-7000-8000-000000000001' exists."
+
+  schemas:
+    # RFC 9457, as ASP.NET Core returns it. Left open: the framework adds fields such as `traceId`.
+    ProblemDetails:
+      type: object
+      properties:
+        type: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+        status: { type: [integer, "null"] }
+        detail: { type: [string, "null"] }
+        instance: { type: [string, "null"] }
+
+    # 400 only. Keys are the camelCase request fields.
+    ValidationProblemDetails:
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+
+    EventName:
+      type: string
+      minLength: 3
+      maxLength: 100
+      description: |
+        3 to 100 characters after leading and trailing spaces are removed; stored without them. Unique
+        among one owner's events, ignoring case.
+
+    EventDate:
+      type: [string, "null"]
+      format: date
+      description: One calendar day, with no time or time zone; past dates are allowed. Null when not set.
+
+    EventLocation:
+      type: [string, "null"]
+      maxLength: 200
+      description: |
+        At most 200 characters after leading and trailing spaces are removed. Null when not set; a blank
+        value is stored as null.
+
+    EventVersion:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Changes with every save. Only compare it for equality; it isn't a counter.
+
+    Event:
+      type: object
+      required: [id, name, date, location, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/EventName" }
+        date: { $ref: "#/components/schemas/EventDate" }
+        location: { $ref: "#/components/schemas/EventLocation" }
+        version: { $ref: "#/components/schemas/EventVersion" }
+
+    EventListItem:
+      type: object
+      required: [id, name, date, location]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/EventName" }
+        date: { $ref: "#/components/schemas/EventDate" }
+        location: { $ref: "#/components/schemas/EventLocation" }
+
+    EventList:
+      type: object
+      required: [items, totalCount, eventLimit]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/EventListItem" }
+        totalCount:
+          type: integer
+          minimum: 0
+          description: How many events the caller owns now
+        eventLimit:
+          type: integer
+          minimum: 0
+          description: The most events the caller may own at the same time
+
+    CreateEventRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/EventName" }
+
+    UpdateEventDetailsRequest:
+      type: object
+      required: [name, date, location, version]
+      properties:
+        name: { $ref: "#/components/schemas/EventName" }
+        date: { $ref: "#/components/schemas/EventDate" }
+        location: { $ref: "#/components/schemas/EventLocation" }
+        version:
+          $ref: "#/components/schemas/EventVersion"
+          description: The version the client last read
