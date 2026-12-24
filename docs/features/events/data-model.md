@@ -42,7 +42,7 @@ erDiagram
 | `OwnerId` | uuid | required; a plain id, no FK (Accounts is another context) | **new**; from `ICurrentAccount`, never from the request; never changes after create |
 | `Name` | character varying(100) | required, `HasMaxLength(Event.NameMaxLength)` | exists; 3–100 characters after trimming (AC-02), stored trimmed |
 | `Date` | date | optional (`DateOnly?`) | **new**; one calendar day, past dates allowed (AC-06); null = "Date not set" |
-| `Location` | character varying(200) | optional, `HasMaxLength(Event.VenueMaxLength)` | **new**; at most 200 characters (AC-07), stored trimmed; blank becomes null = "Location not set" |
+| `Location` | character varying(200) | optional, `HasMaxLength(Event.LocationMaxLength)` | **new**; at most 200 characters (AC-07), stored trimmed; blank becomes null = "Location not set" |
 | `CreatedOn` | timestamp with time zone | required, UTC, set by the factory | **new**; the PRD §7 KPI "first sign-in to first event created" needs it |
 | `xmin` (`Version`) | xid | row version, `IsRowVersion()` | **new** in the model only: PostgreSQL already keeps `xmin`, no column is added; a stale save → 409 (AC-08) |
 
@@ -75,7 +75,7 @@ erDiagram
 
 - **Entity changes** (`src/SeatingPlanner.Modules.Events/Domain/Event.cs`):
   - New properties: `Guid OwnerId`, `DateOnly? Date`, `string? Location`, `DateTimeOffset CreatedOn`, `uint Version`, all with `private set`.
-  - Constants: `NameMinLength = 3` (moved here from `CreateEvent`), `NameMaxLength = 100` (exists), `VenueMaxLength = 200`.
+  - Constants: `NameMinLength = 3` (moved here from `CreateEvent`), `NameMaxLength = 100` (exists), `LocationMaxLength = 200`.
   - `Create(Guid ownerId, string name, DateTimeOffset createdOn)`, plus the `internal` overload with an explicit `id` for seeds and tests. Guards: `ownerId` not empty; name trimmed, then 3–100 characters; `createdOn` in UTC (same guard as `Attendee.Create`). `Date` and `Location` start as null (AC-01).
   - `UpdateDetails(string name, DateOnly? date, string? location)` replaces all three together, with the same name guard; location trimmed, blank → null, at most 200 characters.
 - **EF configuration** (`Persistence/EventsDbContext.cs`, `OnModelCreating`), added to the existing `Id` and `Name` configuration:
@@ -83,7 +83,7 @@ erDiagram
   ```csharp
   // The account lives in the Accounts context: OwnerId is a plain id, never a foreign key.
   entity.Property(e => e.OwnerId).IsRequired();
-  entity.Property(e => e.Location).HasMaxLength(Event.VenueMaxLength);
+  entity.Property(e => e.Location).HasMaxLength(Event.LocationMaxLength);
   entity.Property(e => e.CreatedOn).IsRequired();
   entity.Property(e => e.Version).IsRowVersion();
   // The unique index on (OwnerId, lower(Name)) is in the AddEventOwnerAndDetails migration:
