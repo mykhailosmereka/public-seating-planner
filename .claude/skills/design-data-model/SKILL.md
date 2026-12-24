@@ -156,7 +156,7 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
     - **Breaking changes decomposed:** any 3-step sequence planned.
     - **TBDs:** every `<!-- TBD -->` in `data-model.md` with file:line.
 
-16. **Propose commit + handoff.** Stage the files by name (`docs/features/<slug>/data-model.md`, the audit report, and `.claude/rules/migrations.md` if step 2 wrote it) and propose the commit `07: data model for <slug>` — **do not run `git commit`**: the user reviews the staged files first. Never push. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc with its Migration plan, plus the staged-not-applied note) + *Review* (`docs/features/<slug>/data-model.md`, especially § Migration plan) + *Run next* (`/clear`, then `/sdlc:api-forge <slug>`).
+16. **Propose commit + handoff.** Stage the files by name (`docs/features/<slug>/data-model.md`, the audit report, and `.claude/rules/migrations.md` if step 2 wrote it) and propose the commit `07: data model for <slug>` — **do not run `git commit`**: the user reviews the staged files first. Never push. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (the design doc with its Migration plan, plus the staged-not-applied note) + *Review* (`docs/features/<slug>/data-model.md`, especially § Migration plan) + *Run next* (`/clear`, then `/design-api <slug>`).
 
 ## Questions for discussion
 
@@ -221,4 +221,4 @@ These defaults are baked into the skill and into the baseline `.claude/rules/mig
 > 13. Breaking change: `OwnerId` and `CreatedOn` are new required columns on an existing table → add nullable, backfill the existing stub rows (`OwnerId` = `DevelopmentAccount.Id`, Development-only data per SAD §5; `CreatedOn` = the migration time), make them required.
 > 14. Self-check: 4/4 pass — PascalCase names, every operation has its `Down`, `OwnerId` is indexed through the unique index, no forbidden features.
 > 15. Audit report `_audit/data-model-2026-12-13.md`: «staged in `data-model.md`, nothing under `src/` changed — `implement-tasks` applies it»; flags «the 3 steps for `OwnerId` and `CreatedOn` sit in one migration because the table holds only Development data — the default is one migration per phase»; no drift; no TBDs.
-> 16. Stages `data-model.md`, the audit report and `.claude/rules/migrations.md`; proposes the commit `07: data model for events` without running it; emits the stage-handoff block → next `/sdlc:api-forge events`.
+> 16. Stages `data-model.md`, the audit report and `.claude/rules/migrations.md`; proposes the commit `07: data model for events` without running it; emits the stage-handoff block → next `/design-api events`.

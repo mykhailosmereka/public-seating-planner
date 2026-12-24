@@ -39,8 +39,8 @@ Artifact depth ∝ feature size. XS/S → minimal set; M+ → full.
 | sequence diagrams — `complete-sequence-diagrams` | every AC covered, detail collapsed | as many flows as the user-stories/ACs need — never a cap; XS/S may collapse detail but still cover every AC |
 | deployment view — `architecture-design` §7 | `<!-- N/A -->` if no infra change | yes |
 | data-model + Migration plan — `design-data-model` | if DB touched | yes |
-| API contract (OpenAPI) — `api-forge` | yes | yes |
-| events — `api-forge` | if async | yes |
+| API contract (OpenAPI) — `design-api` | yes | yes |
+| integration events — `design-api` | if the feature has any | if the feature has any |
 | task breakdown + tasks.json — `break-tasks` | yes | yes |
 | test-plan — `plan-tests` | inline in PRD | separate file |
 | implementation — `implement-tasks` | yes | yes |

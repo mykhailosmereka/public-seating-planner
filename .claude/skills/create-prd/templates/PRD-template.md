@@ -85,7 +85,7 @@ FORBIDDEN in AC text (zero tolerance — critic F6 + pre-write regex):
 - error-code strings matching `[a-z_]+\.[a-z_]+` (e.g. event.not_owner)
 - JSON fragments / payload bodies ({field: "value"})
 - SQL / DB constructs (UNIQUE, FK, raw INSERT/SELECT/UPDATE, constraint names, driver/ORM error types)
-The technical mapping for these lives in `api-forge` + `decide-adr`. Here: only what the actor observes.
+The technical mapping for these lives in `design-api` + `decide-adr`. Here: only what the actor observes.
 
 Allowed: glossary roles, domain-invariant NAMES as natural-language phrases («one seat per attendee», «a table holds at most its seats»), glossary domain objects.
 

@@ -6,7 +6,7 @@ updated_at: "2026-12-13"
 feature_size: M
 stage: "04-05"
 ticket: ""
-target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-derived) by api-forge, complete-sequence-diagrams, break-tasks, plan-tests, review-feature
+target_surfaces: [backend-service, web-frontend]  # §4 — read (never re-derived) by design-api, complete-sequence-diagrams, break-tasks, plan-tests, review-feature
 ---
 
 # Software Architecture Document — events
@@ -200,7 +200,7 @@ C4Container
 ## 6. Runtime view
 
 <!-- Seeded by architecture-design; complete-sequence-diagrams (stage 06) adds a flow for every
-     remaining critical flow / PRD §5 AC. Messages are semantic; endpoints and status codes arrive with api-forge. -->
+     remaining critical flow / PRD §5 AC. Messages are semantic; endpoints and status codes arrive with design-api. -->
 
 Participants are the §5 containers: `webfrontend`, `Server: Events API`, `seatingplannerdb`, `Other context modules`.
 
@@ -544,7 +544,7 @@ No new deployable. Everything runs under the Aspire AppHost, **in Development on
 | Error handling | ProblemDetails: 400 validation keyed `name` / `location` (a `23505` unique violation from a race maps to the same 400 `name`); 404 not found; 409 event limit (ADR-0010); 409 stale save (Concurrency row); 429 too many edits (ADR-0011). | `.claude/rules/backend-modules.md`, here |
 | ID strategy | `Guid.CreateVersion7()` in the factory, `ValueGeneratedNever()` | project ADR-0004 |
 | Dates | `Date` is `DateOnly` (`date` column), no time and no time zone; past dates allowed. List order uses the calendar date the client sends (§5). | `docs/bc-map.md` § Events, §5 |
-| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (api-forge picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
+| Concurrency | `Event` uses PostgreSQL `xmin` as the EF concurrency token (`uint Version`, `.IsRowVersion()`). The update request carries the version the client last read (design-api picks the form); a stale save → 409 ProblemDetails, nothing saved, and the SPA shows "This event was changed elsewhere" and reloads the details. Matches PRD AC-08 (rewritten after this decision). Delete is not version-checked. | project ADR-0004 |
 | Rate limiting | Edits (update details only): 10 per account per fixed 1-minute window, built-in ASP.NET Core limiter, policy `events-edit`, 429 "try again shortly". | [ADR-0011](adr/0011-rate-limit-event-edits-with-fixed-window-limiter.md) |
 | Logging / privacy | Event name and location are never written to logs, traces, metric tags, ProblemDetails `detail` or integration events; only ids. | PRD §6.1, here |
 | Output encoding | Name and location are always rendered as plain text by React; no `dangerouslySetInnerHTML`, no HTML in API responses. | PRD §6.1, here |
