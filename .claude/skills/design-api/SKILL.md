@@ -5,10 +5,10 @@ description: >
   docs/features/{slug}/contracts/openapi.yaml plus a drift/sync report
   (api-sync-report.md with an explicit Verdict: PASS | PASS (with deferrals) | FAIL
   and a 5-point drift checklist), events.md for the integration events the feature
-  publishes or handles, and — on the HTTP path, first run only — a baseline
-  .claude/rules/openapi.md so later code follows the same API conventions.
+  publishes or handles, and — on the HTTP path, first run only, if the user agrees —
+  a baseline .claude/rules/openapi.md so later code follows the same API conventions.
   Triggers on "api for {slug}", "openapi for {slug}",
-  "API contract for {slug}", "lock the interface for {slug}", "events for {slug}",
+  "API contract for {slug}", "lock the interface for {slug}", "integration events for {slug}",
   "/design-api {slug}", "describe the endpoints for {slug}".
   The contract is never hand-written: it is a derived function of data-model.md (typed
   fields + constraints), sad.md §6 sequence diagrams (error branches, async actors), and
@@ -51,7 +51,7 @@ Numbering in this skill: `§1`, `§4` and `§5` are sections of the PRD (Context
 - **Optional (auto-detected, enrich when present):**
   - `docs/features/<slug>/adr/*.md` — architecture decisions that override defaults (versioning, error format, auth scheme).
   - `docs/features/<slug>/CONTEXT.md` — glossary terms become schema names verbatim.
-  - **Existing `contracts/openapi.yaml`** — if present, diff and update in place, never overwrite whole-cloth.
+  - **Existing `contracts/openapi.yaml`** — if present, diff and update in place, never rewrite it from scratch.
   - `docs/features/<slug>/.size` — depth hint. Absent → default to M (full surface).
 
 If any recommended/optional input is missing, the skill still generates a usable contract. The `api-sync-report.md` flags which enrichment was skipped and why it would have helped.
@@ -80,7 +80,7 @@ Run `/design-api <slug> --reconcile` after an upstream artifact changed, most of
 
 ## Defaults
 
-Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and the report records "deviation by ADR-NNNN". The same defaults are written once into the repo as `.claude/rules/openapi.md` (protocol step 2, from [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md)) so that the handlers, clients and tests written later follow the contract's conventions, not only the contract itself.
+Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and the report records "deviation by ADR-NNNN". If the user agrees, the same defaults are written once into the repo as `.claude/rules/openapi.md` (protocol step 2, from [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md)) so that the handlers, clients and tests written later follow the contract's conventions, not only the contract itself.
 
 | Topic | Default | Rationale |
 |---|---|---|
@@ -95,13 +95,13 @@ Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and
 | Stale saves | An entity with a row version returns `version` (integer), and its update request sends it back in the body; an older version → 409, nothing saved | Visible in the contract; maps to the entity's `Version` property (`xmin`, ADR-0004). |
 | Names | `operationId` = the slice's `WithName` (`UpdateEvent`), tag = the module (`Events`), path = `/api/{module}` | Each operation points to its slice in `Features/`. |
 | Schema reuse | `$ref` mandatory; inline schemas forbidden | Single source of truth per type — less drift between endpoints. |
-| Forbidden | `nullable: true` (3.0 style), real PII in `example`, `additionalProperties: true` on response shapes, `/v1` or `?v=2` versioning | They break the conventions above. |
+| Forbidden | `nullable: true` (3.0 style), real PII in `example`, `/v1` or `?v=2` versioning | They break the conventions above. |
 
 ## Protocol
 
-1. **Gate + contract form + read.** `test -f docs/features/<slug>/PRD.md` → fail = refuse with the pointer above. **Determine the contract form — read `sad.md` frontmatter `target_surfaces` FIRST** (architecture-design already declared it; the surface picks the contract form per the `sdlc` plugin's `_shared/surfaces.md`: `backend-service` → OpenAPI, plus `contracts/events.md` for integration events; `worker` → `contracts/events.md`; `cli` / `library-sdk` → not covered, STOP as described above; a UI surface — `web-frontend` / `mobile-app` / `desktop-app` — *consumes* the backend contract, it does not author one). **Fall back to deriving the form** from `docs/architecture-map.md` + the PRD's capabilities **only if the SAD or the field is absent** (a greenfield run where `architecture-design` was skipped). HTTP/REST → the OpenAPI path below (default); event-only → `events.md` with this same derive→drift→reconcile loop; **no external interface** (pure internal logic) → skip to `break-tasks` with a one-line note in the report. Then check whether `data-model.md` exists (a run with or without data model). Print a one-line "found / missing" note for sad.md and data-model.md.
+1. **Gate + contract form + read.** `test -f docs/features/<slug>/PRD.md` → fail = refuse with the pointer above. **Determine the contract form — read `sad.md` frontmatter `target_surfaces` FIRST** (architecture-design already declared it; the surface picks the contract form per the `sdlc` plugin's `_shared/surfaces.md`: `backend-service` → OpenAPI, plus `contracts/events.md` for integration events; `worker` → `contracts/events.md`; `cli` / `library-sdk` → not covered, STOP as described above; a UI surface — `web-frontend` / `mobile-app` / `desktop-app` — *consumes* the backend contract, it does not author one). **Fall back to deriving the form** from `docs/architecture-map.md` + the PRD's capabilities **only if the SAD or the field is absent** (a greenfield run where `architecture-design` was skipped). HTTP/REST → the OpenAPI path below (default); event-only → `events.md` with this same derive→drift→reconcile loop; **no external interface** (pure internal logic) → skip to `break-tasks` with a one-line note in the report. Then check whether `data-model.md` exists (a run with or without data model). Print a one-line "found / missing" note for sad.md and data-model.md. Before writing anything, switch to this stage's own branch: `git switch -c feature/<slug>-api-contract` (or `git switch` to it if it exists) — not the previous stage's branch, never `main` or `release/*`.
 
-2. **Rules bootstrap (HTTP path only).** If `.claude/rules/openapi.md` is absent in the repo root, copy [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) → `.claude/rules/openapi.md` and tell the user «I wrote a baseline API rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory (same mechanism as `design-data-model` → `.claude/rules/migrations.md`). If the file already exists, read it — a team edit there overrides the Defaults table above the same way an ADR does, and the report records the deviation. Skip this step for an event-only feature.
+2. **Rules bootstrap (ask first, HTTP path only).** If `.claude/rules/openapi.md` is absent in the repo root, show the user [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) and ask whether to add it as `.claude/rules/openapi.md` — it changes how Claude works on every module's endpoints, not just this feature. Write it only on a yes; on a no, go on without it and note that in the report (same mechanism as `design-data-model` → `.claude/rules/migrations.md`). If the file already exists, read it — a team edit there overrides the Defaults table above the same way an ADR does, and the report records the deviation. Skip this step for an event-only feature.
 
 3. **Copy the template.** [`./templates/openapi.yaml`](./templates/openapi.yaml) → `docs/features/<slug>/contracts/openapi.yaml`. If the feature publishes or handles integration events, also [`./templates/events.md`](./templates/events.md) → `contracts/events.md`. Fill `info.description` from PRD §1 (why this API exists).
 
@@ -118,14 +118,15 @@ Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and
    - **contract → sources** (is every source covered?) — points 4–5, *supporting*: **4** every `data-model.md` entity is surfaced by ≥1 operation or marked intentionally internal, every PRD §5 AC maps to ≥1 operation/response or is marked **not HTTP** with what covers it (the web app only, a `*.Contracts` interface such as `IEventAccess`, or an integration event), every operation maps to a §4 user story + ≥1 AC; **5** OpenAPI↔sequence — every `sad.md` §6 `alt`-branch has a response, and any error/authorization response the contract needs but no §6 flow shows is a **sequence gap**. A gap here is not an api bug — it's a hole upstream: surface it and offer **Fix the source first**, which re-opens `create-prd` (add the missing AC) or `complete-sequence-diagrams` (draw the missing branch) before the contract is finalized.
    A **finding** is any point marked ✗, or any row of the conflict table below that applies. A failed core point, or 3 or more findings in total, pauses the run — resolve each finding with one of the four actions: Accept as is / Fix the contract / Save as open question / Fix the source first. Never silently edit the sources — surface the mismatch and let the human pick the right artifact (the contract, the PRD's AC, or the sequence). Then set the verdict from what is left: all 5 ✓ and nothing parked → `PASS`; core 1–3 ✓ but something consciously parked (no data model yet, a deferred supporting point, a saved open question, a sequence gap) → `PASS (with deferrals)`; a core point still ✗, 3 or more open findings, or a field with no origin → `FAIL`. **The report is written on every run, FAIL included** — a FAIL that lives only in the chat is lost by the next `/clear`.
 
-9. **Lint + write + commit.** Suggest that the user runs `REDOCLY_TELEMETRY=off pnpm dlx @redocly/cli lint docs/features/<slug>/contracts/openapi.yaml` (it downloads the tool; nothing is added to the repo). Its `info-license` warning is expected. Write the files, propose commit `10: API contract for <slug>`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (incl. the verdict and whether `.claude/rules/openapi.md` was bootstrapped) + *Review* (`contracts/openapi.yaml`, `api-sync-report.md`, + `events.md` if the feature has integration events) + *Run next*: on `PASS` / `PASS (with deferrals)` → `/clear`, then `/sdlc:break-tasks <slug>`; on `FAIL` → the fix-the-source command the report names (`/create-prd`, `/sdlc:complete-sequence-diagrams` or `/design-data-model <slug>`), then `/design-api <slug> --reconcile`. A `FAIL` never hands off to `break-tasks`.
+9. **Lint + write + commit.** Suggest that the user runs `REDOCLY_TELEMETRY=off pnpm dlx @redocly/cli lint docs/features/<slug>/contracts/openapi.yaml` (it downloads the tool; nothing is added to the repo). Its `info-license` warning is expected. Stage the files by name (everything in `docs/features/<slug>/contracts/`, and `.claude/rules/openapi.md` if step 2 wrote it) and propose the commit `10: API contract for <slug>` — **do not run `git commit`**: the user reviews the staged files first. Never push. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (incl. the verdict and whether `.claude/rules/openapi.md` was added) + *Review* (`contracts/openapi.yaml`, `api-sync-report.md`, + `events.md` if the feature has integration events) + *Run next*: on `PASS` / `PASS (with deferrals)` → `/clear`, then `/sdlc:break-tasks <slug>`; on `FAIL` → the fix-the-source command the report names (`/create-prd`, `/sdlc:complete-sequence-diagrams` or `/design-data-model <slug>`), then `/design-api <slug> --reconcile`. A `FAIL` never hands off to `break-tasks`.
 
 ## Definition of Done
 
 - `docs/features/<slug>/contracts/openapi.yaml` written: OpenAPI 3.1, `BearerAuth` global with public endpoints declaring explicit `security: []`, every error response a ProblemDetails, every operation with examples, all shared types via `$ref`.
 - `api-sync-report.md` written alongside: `**Verdict:**` line first, field-origins table, the 5-point drift checklist (1–3 core, 4–5 supporting), with or without data model recorded, every core point ✓ or explicitly resolved, `unresolved_origins` empty (with data model) or listed (without), `Deferrals` listed with a next step (or "none").
 - Verdict is `PASS` or `PASS (with deferrals)`. A `FAIL` report is a valid artifact but the stage is **not done** — the report names what to fix and the run is repeated with `--reconcile`.
-- On the HTTP path, `.claude/rules/openapi.md` exists in the repo root (bootstrapped from the baseline on first run and reported, or already there and read).
+- On the HTTP path, `.claude/rules/openapi.md` exists in the repo root (added from the baseline with the user's yes, or already there and read), or the report notes that the user declined it.
+- The files are staged on `feature/<slug>-api-contract`, and the commit is proposed, not run.
 - Every endpoint maps to a PRD §4 user story; every field traces to a `data-model.md` column (with data model) or has an explicit inferred origin noted (without); every error response uses a status and form the repo's handlers return.
 - `contracts/events.md` present iff the feature publishes or handles integration events; each event has its fields, publisher, consumers and a failure note.
 
@@ -146,9 +147,10 @@ If 3 or more findings appear in one run, pause, list them, and ask whether to co
 ## Anti-patterns
 
 - **Contract written by hand**, then the model/sequences bent to fit it. The arrow is one-way: model + sequences + PRD → contract.
-- **Skipping the drift check** because "it was just generated, of course it matches". Generation can match the PRD-as-read while diverging from the model or the sequences — different files, different authors. A clean 5/5 ✓ is cheap; a silent ✗ in prod is not.
+- **Skipping the drift check** because "it was just generated, of course it matches". Generation can match the PRD-as-read while diverging from the model or the sequences — different files, different authors. A clean 5/5 ✓ is cheap; a silent ✗ in production is not.
 - **Writing `PASS` over an open finding.** A core ✗ that was not resolved with one of the four actions is a `FAIL`; a parked item without a `Deferrals` entry is a hidden deferral. The verdict is derived from the checklist, never typed from a feeling.
-- **Bootstrapping `.claude/rules/openapi.md` and forgetting to tell the user.** Report it when it happens — the user owns that file from then on.
+- **Writing `.claude/rules/openapi.md` without asking.** It changes every later session; add it only on the user's yes.
+- **Committing the stage's output, or writing it on the previous stage's branch.** Work on `feature/<slug>-api-contract`; stage the files and propose the commit — the user reviews first.
 - **Error responses from the PRD only.** PRD lists happy + a couple of errors; the §6 sequences hold the authorization and concurrent-state branches. Skipping them leaves blind spots.
 - **Inventing a field** with no origin in any input, or **silently dropping** one that left `data-model.md` (keep it with a `# stale` note and surface it — the human decides).
 - **Stack-specific schema or error names.** Schemas use the domain language from `data-model.md` (`Event`, `Attendee`) — not a C# or EF type name (`EventDto`), and no database error (`23505`) in an error text.
@@ -168,7 +170,7 @@ If 3 or more findings appear in one run, pause, list them, and ask whether to co
 - [`../_shared/size-matrix.md`](../_shared/size-matrix.md) — how much to produce for each size: XS/S one resource, M and larger all of them.
 - [`../_shared/handoff.md`](../_shared/handoff.md) — stage-handoff block format.
 - [`./references/drift-check.md`](./references/drift-check.md) — report shape: verdict rules, field-origins table, 5-point drift checklist, deferrals, reconcile semantics.
-- [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) — baseline `.claude/rules/openapi.md` copied at step 2 when missing (HTTP path).
+- [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) — baseline `.claude/rules/openapi.md`, added at step 2 when missing and the user agrees (HTTP path).
 - [`./templates/openapi.yaml`](./templates/openapi.yaml) — OpenAPI 3.1 scaffold: `BearerAuth`, page wrapper, ProblemDetails schemas.
 - [`./templates/events.md`](./templates/events.md) — integration-event contract scaffold (publisher / consumers / fields / failure).
 
@@ -177,12 +179,12 @@ If 3 or more findings appear in one run, pause, list them, and ask whether to co
 > **User:** "api for events"
 >
 > **Skill behavior:**
-> 1. `docs/features/events/PRD.md` exists → OK. `target_surfaces: [backend-service, web-frontend]` → OpenAPI, plus `events.md`; the web app only consumes the contract. `data-model.md` exists → a run with data model.
-> 2. `.claude/rules/openapi.md` is missing → bootstraps it from the baseline and says so.
+> 1. `docs/features/events/PRD.md` exists → OK. `target_surfaces: [backend-service, web-frontend]` → OpenAPI, plus `events.md`; the web app only consumes the contract. `data-model.md` exists → a run with data model. `git switch -c feature/events-api-contract`.
+> 2. `.claude/rules/openapi.md` is missing → shows the baseline and asks; the user says yes → written.
 > 3. Copies `openapi.yaml` and `events.md` into `docs/features/events/contracts/`.
 > 4. Existing slices: `GetEvents`, `GetEvent`, `CreateEvent`. `CreateEvent` keeps its request and gains the 409 for the event limit; `GetEvent` gains `date`, `location` and `version`; `GetEvents` also returns the event limit and the current count (AC-18). New: `UpdateEvent` (US-02) and `DeleteEvent` (US-05). `name` is 3–100 characters (PRD AC-02, model), `location` at most 200, `date` a day without a time (`format: date`); both can be null.
 > 5. Errors from the §6 branches: invalid or already used name → 400 keyed `name`; no event for this id and owner → 404, also when it belongs to someone else; event limit reached on create → 409; an older `version` on update → 409; more than 10 edits in a minute → 429. No operation has two reasons for one status, so nothing to ask.
 > 6. `events.md`: `EventDeleted(DeletedEventId)` → Attendees, Seating Plans, Seating Assistant; `EventLimitReached(AccountId)` → no consumer yet. Both match `docs/bc-map.md`. No `Idempotency-Key`: nothing asks for one.
 > 7. Examples use placeholder data: `Test Event`, `Test Hall`.
 > 8. Drift check: points 1–3 ✓. Point 4 ✓ — "not HTTP": AC-12, AC-14, AC-16 and AC-17 (web app only), AC-22 (`IEventAccess`). Point 5 ✓. One finding: `GetEvents` returns a plain list today and becomes an object, which breaks clients. The web app doesn't call it yet → the user picks Accept as is. Verdict: `PASS`.
-> 9. Suggests the Redocly command, proposes the commit, and emits the stage-handoff block → next `/sdlc:break-tasks events`.
+> 9. Suggests the Redocly command, stages the contract files and the rules file, proposes the commit `10: API contract for events` without running it, and emits the stage-handoff block → next `/sdlc:break-tasks events`.

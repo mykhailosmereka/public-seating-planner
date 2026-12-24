@@ -165,7 +165,6 @@ components:
     <Resource>:
       type: object
       required: [id, name, status, description, createdOn, version]
-      additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         # Bounded text → maxLength from the model's HasMaxLength(N).
@@ -181,7 +180,6 @@ components:
     Update<Resource>Request:
       type: object
       required: [name, version]
-      additionalProperties: false
       properties:
         name: { type: string, minLength: 3, maxLength: 100 }
         # The version the client last read; an older one → 409.
@@ -190,7 +188,6 @@ components:
     Create<Resource>Request:
       type: object
       required: [name]
-      additionalProperties: false
       properties:
         # minLength from PRD §5, maxLength from the model.
         name: { type: string, minLength: 3, maxLength: 100 }

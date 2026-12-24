@@ -24,7 +24,7 @@ block, then four sections.
 **Data model:** with data model | without data model — one line on why
 **Endpoints:** new: <operationIds> · changed: <operationIds> · unchanged: <operationIds>
 **Contract version:** `info.version: <semver>`, OpenAPI 3.1.0
-**Rules file:** `.claude/rules/openapi.md` bootstrapped | already present | n/a (non-HTTP surface)
+**Rules file:** `.claude/rules/openapi.md` added | already present | declined by the user | n/a (no endpoints)
 ```
 
 The verdict is **derived from the sections Drift findings, Unresolved origins and Deferrals**, never typed from a feeling.
@@ -92,10 +92,11 @@ Each point is ✓, ✓ (deferred: …) or ✗ with a one-line diagnostic on ✗.
    `data-model.md` is surfaced by ≥1 operation **or** explicitly marked *intentionally internal*
    (an audit table, an authz primitive — say why); every PRD §5 AC maps to ≥1 operation/response
    **or** is marked *not HTTP* with what covers it (the web app only, a `*.Contracts` interface such
-   as `IEventAccess`, or an integration event); every operation maps to a §4 user story + ≥1 AC. An entity with no story and no "internal"
-   reason gets a `# unused-in-prd` note and a question to the user; an AC with no operation and no "not HTTP" mark is a
-   missing endpoint or a PRD line that should not be there — ask. Without data model: every
-   §4 story has ≥1 operation and every AC has ≥1 response.
+   as `IEventAccess`, or an integration event); every operation maps to a §4 user story + ≥1 AC. An
+   entity with no story and no "internal" reason gets a `# unused-in-prd` note and a question to the
+   user; an AC with no operation and no "not HTTP" mark is a missing endpoint or a PRD line that
+   should not be there — ask. Without data model: every §4 story has ≥1 operation, and every AC has
+   ≥1 response or the "not HTTP" mark.
 5. **OpenAPI ↔ sequence** *(supporting, both directions)* — the methods, paths, and outcome
    branches the §6 sequences imply match the contract, and every `alt`-branch has a response.
    Because §6 participants are generic (`<client>`/`<service>`/`<data-store>`), match on the
@@ -164,5 +165,5 @@ after a thinner first pass. The reconcile pass:
 
 The defaults are the table under "Defaults" in [`../SKILL.md`](../SKILL.md). An `adr/*.md` overrides
 any of them and the report records "deviation by ADR-NNNN". A team edit in
-`.claude/rules/openapi.md` (written in Protocol step 2) counts like an ADR for the drift check. A
+`.claude/rules/openapi.md` (added in Protocol step 2) counts like an ADR for the drift check. A
 deviation with neither an ADR nor a rules edit behind it is a `Deferrals` entry ("needs ADR").

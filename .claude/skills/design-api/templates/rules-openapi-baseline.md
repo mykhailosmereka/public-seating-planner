@@ -6,7 +6,7 @@ paths:
 ---
 # API contract rules — baseline
 
-<!-- Bootstrapped by .claude/skills/design-api on the first HTTP run. Edit freely. -->
+<!-- Added by .claude/skills/design-api on the first HTTP run. Edit freely. -->
 <!-- These rules are an opinionated default — see "Defaults" in SKILL.md. A team edit here, or an ADR, is the only way to deviate; design-api reads this file on every run and records deviations in api-sync-report.md. -->
 
 ## Where the contract lives
@@ -21,7 +21,6 @@ paths:
 - Every error response is ProblemDetails (`application/problem+json`): `TypedResults.ValidationProblem` keyed by the camelCase request field for 400, `TypedResults.Problem` for the rest — never free text like `{"error": "failed"}`.
 - The handler returns exactly the statuses the contract lists. If one operation returns the same status for two reasons, agree with the user how the client tells them apart.
 - Shared types via `$ref` only; no inline duplicated schemas.
-- No `additionalProperties: true` on response shapes. Exception only by ADR (e.g. a polymorphic payload) and noted in the report.
 - No real PII in `example` blocks: `<name>@example.test`, `Test Attendee`.
 
 ## Defaults
