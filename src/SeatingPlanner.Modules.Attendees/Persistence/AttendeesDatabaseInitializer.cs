@@ -13,26 +13,27 @@ internal sealed class AttendeesDatabaseInitializer(AttendeesDbContext db) : IMod
     private static readonly Guid _smithJonesWeddingId = Guid.Parse("01a1ca7a-ae01-7e45-b80f-eea672ad52f0");
 
     // Listed in the order they were added (CreatedOn ascending), which deliberately differs from
-    // alphabetical order. Includes diacritics, an apostrophe and a lower-case name.
+    // alphabetical order. Includes diacritics, apostrophes, lower-case and Ukrainian names. The names are food
+    // words plus "Test" ("Тест"), so nobody can mistake them for real people's personal data.
     private static readonly string[] _annualCompanyDinnerAttendees =
     [
-        "Oliver Bennett", "Zoë Ångström", "Amelia Clarke", "José Álvarez", "Harry Whitfield",
-        "Łukasz Żółć", "Isla Thompson", "Nguyễn Văn An", "George Patel", "Siobhán O'Brien",
-        "Mia Robinson", "Jack Morrison", "sam adams", "Ava Hughes", "Noah Fischer",
-        "Émilie Dubois", "Leo Kowalski", "Grace Murphy", "Charlie Evans", "Søren Kierkegaard",
-        "Freya Campbell", "Thomas Müller", "Ella Wright", "Björn Lindqvist", "Lily Walker",
-        "Mateo Fernández", "Sophie Turner", "Arjun Sharma", "Chloe Edwards", "William Scott",
-        "Hana Novák", "Ethan Price", "Ines Costa", "Daniel Green", "Yuki Tanaka",
-        "Ruby Collins", "Oscar Lindgren", "Zara Ahmed", "Henry Baker", "Ana María Pérez",
-        "Lucas Martin", "Evie Cooper", "Mohammed Al-Farsi", "Poppy Hall", "Finn O'Connor",
-        "Chiara Romano", "Alfie Ward", "Matilda Brooks", "Dmytro Kovalenko", "Ivy Russell",
-        "Samuel King", "Aoife Byrne", "Benjamin Lee", "Elif Yılmaz", "Jacob Stewart",
-        "Maja Nowak", "Joshua Hill", "Florence Adams", "Kenji Watanabe", "Sienna Bell",
+        "Orange Test", "Éclair Test", "Apple Test", "Jalapeño Test", "Hazelnut Test",
+        "Żurek Test", "Борщ Тест", "Phở Test", "Grape Test", "S'more Test",
+        "Вареник Тест", "Jackfruit Test", "satsuma Test", "Avocado Test", "Nectarine Test",
+        "Émincé Test", "Leek Test", "Паляниця Тест", "Cherry Test", "Smørrebrød Test",
+        "Fennel Test", "Müsli Test", "Endive Test", "Börek Test", "Lemon Test",
+        "Maçã Test", "Аґрус Тест", "Almond Test", "Cranberry Test", "М'ята Тест",
+        "Hořčice Test", "Elderberry Test", "Kiwi Test", "Dill Test", "Yam Test",
+        "Їжа Тест", "Olive Test", "Zucchini Test", "Honeydew Test", "Açaí Test",
+        "узвар Тест", "Eggplant Test", "Melon Test", "Parsnip Test", "Za'atar Test",
+        "Chickpea Test", "Artichoke Test", "Щавель Тест", "Damson Test", "Plum Test",
+        "Shallot Test", "Asparagus Test", "Голубці Тест", "Kadayıf Test", "Jicama Test",
+        "Marrow Test", "Juniper Test", "Ірис Тест", "Kohlrabi Test", "Sorrel Test",
     ];
 
     private static readonly string[] _smithJonesWeddingAttendees =
     [
-        "Rebecca Smith", "David Jones", "Margaret Smith", "Owen Jones", "Hannah Price",
+        "Rhubarb Test", "Daikon Test", "Marjoram Test", "Oregano Test", "Hominy Test",
     ];
 
     // Fixed UUID v7-shaped IDs and timestamps, so seeding is deterministic and idempotent.
