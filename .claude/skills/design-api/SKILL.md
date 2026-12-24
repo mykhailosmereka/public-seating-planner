@@ -40,6 +40,8 @@ Backend Lead (drives the interface). The PM confirms each endpoint maps to a rea
 
 ## Inputs
 
+Numbering in this skill: `§1`, `§4` and `§5` are sections of the PRD (Context, User stories, Acceptance criteria), `§6` is the Runtime view of `sad.md`, and "step N" is a step of the Protocol below.
+
 - `<slug>` — same feature slug used by every earlier stage.
 - **Gate (hard-refuse if missing):** `docs/features/<slug>/PRD.md`. It is the source of user stories and acceptance criteria; without it the endpoint list would be invented. If absent → STOP and point: «run `/create-prd <slug>` first».
 - **Recommended:**
@@ -66,22 +68,15 @@ Drift check verifies field-by-field alignment. Drift here means model and contra
 
 ### Without data model — data-model.md missing (fallback)
 
-Contract is **inferred** from PRD §4 acceptance criteria + sequence diagrams + SAD §6 namespacing. Types are less precise (`string` without `maxLength`, no enum patterns yet). Errors derive from `alt`-blocks in sequences, not from constraints.
+Contract is **inferred** from the PRD §4 user stories, the PRD §5 acceptance criteria and the `sad.md` §6 sequence diagrams. Types are less precise (`string` without `maxLength`, no enum patterns yet). Errors derive from `alt`-blocks in sequences, not from constraints.
 
 `unresolved_origins` lists every field whose origin is "inferred from PRD/sequence, needs confirmation when data-model.md arrives". This is **not an error** — it is **declared incompleteness**, visible to the team. Because something is always parked, the report of a run without data model reads `PASS (with deferrals)` at best, never plain `PASS`.
 
 ### Reconcile (`--reconcile` flag)
 
-When `data-model.md` arrives after a run without data model, re-run with `--reconcile`. It:
+Run `/design-api <slug> --reconcile` after an upstream artifact changed, most often when `data-model.md` arrives after a run without data model. It re-reads all inputs, tightens the types, and surfaces any field that **had** an inferred origin but **now disagrees** with the model — that is real drift, not stale incompleteness. Steps: [`./references/drift-check.md`](./references/drift-check.md), "Reconcile semantics".
 
-1. Re-reads all inputs.
-2. Switches to a run with data model.
-3. Tightens types: `string` becomes `string` + `maxLength` where the model has `HasMaxLength`.
-4. Promotes low-confidence origins to high.
-5. Empties `unresolved_origins`.
-6. Surfaces any field that **had** an inferred origin but **now disagrees** with the model — that is real drift, not stale incompleteness.
-
-`info.version` is never bumped silently; the user bumps semver explicitly with a CHANGELOG line.
+`info.version` is never bumped silently; the user bumps semver explicitly with a line in `docs/features/<slug>/CHANGELOG.md`.
 
 ## Defaults
 
@@ -106,7 +101,7 @@ Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and
 
 1. **Gate + contract form + read.** `test -f docs/features/<slug>/PRD.md` → fail = refuse with the pointer above. **Determine the contract form — read `sad.md` frontmatter `target_surfaces` FIRST** (architecture-design already declared it; the surface picks the contract form per the `sdlc` plugin's `_shared/surfaces.md`: `backend-service` → OpenAPI, plus `contracts/events.md` for integration events; `worker` → `contracts/events.md`; `cli` / `library-sdk` → not covered, STOP as described above; a UI surface — `web-frontend` / `mobile-app` / `desktop-app` — *consumes* the backend contract, it does not author one). **Fall back to deriving the form** from `docs/architecture-map.md` + the PRD's capabilities **only if the SAD or the field is absent** (a greenfield run where `architecture-design` was skipped). HTTP/REST → the OpenAPI path below (default); event-only → `events.md` with this same derive→drift→reconcile loop; **no external interface** (pure internal logic) → skip to `break-tasks` with a one-line note in the report. Then check whether `data-model.md` exists (a run with or without data model). Print a one-line "found / missing" note for sad.md and data-model.md.
 
-2. **Rules bootstrap (HTTP path only).** If `.claude/rules/openapi.md` is absent in the repo root, copy [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) → `.claude/rules/openapi.md` and tell the user «I wrote a baseline API rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory (same mechanism as `design-data-model` → `.claude/rules/migrations.md`). If the file already exists, read it — a team edit there overrides the Defaults table below the same way an ADR does, and the report records the deviation. Skip this step for an event-only feature.
+2. **Rules bootstrap (HTTP path only).** If `.claude/rules/openapi.md` is absent in the repo root, copy [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) → `.claude/rules/openapi.md` and tell the user «I wrote a baseline API rules file; edit it if your team disagrees with any default.» Reporting this bootstrap is mandatory (same mechanism as `design-data-model` → `.claude/rules/migrations.md`). If the file already exists, read it — a team edit there overrides the Defaults table above the same way an ADR does, and the report records the deviation. Skip this step for an event-only feature.
 
 3. **Copy the template.** [`./templates/openapi.yaml`](./templates/openapi.yaml) → `docs/features/<slug>/contracts/openapi.yaml`. If the feature publishes or handles integration events, also [`./templates/events.md`](./templates/events.md) → `contracts/events.md`. Fill `info.description` from PRD §1 (why this API exists).
 
@@ -123,11 +118,7 @@ Fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and
    - **contract → sources** (is every source covered?) — points 4–5, *supporting*: **4** every `data-model.md` entity is surfaced by ≥1 operation or marked intentionally internal, every PRD §5 AC maps to ≥1 operation/response or is marked **not HTTP** with what covers it (the web app only, a `*.Contracts` interface such as `IEventAccess`, or an integration event), every operation maps to a §4 user story + ≥1 AC; **5** OpenAPI↔sequence — every `sad.md` §6 `alt`-branch has a response, and any error/authorization response the contract needs but no §6 flow shows is a **sequence gap**. A gap here is not an api bug — it's a hole upstream: surface it and offer **Fix the source first**, which re-opens `create-prd` (add the missing AC) or `complete-sequence-diagrams` (draw the missing branch) before the contract is finalized.
    A **finding** is any point marked ✗, or any row of the conflict table below that applies. A failed core point, or 3 or more findings in total, pauses the run — resolve each finding with one of the four actions: Accept as is / Fix the contract / Save as open question / Fix the source first. Never silently edit the sources — surface the mismatch and let the human pick the right artifact (the contract, the PRD's AC, or the sequence). Then set the verdict from what is left: all 5 ✓ and nothing parked → `PASS`; core 1–3 ✓ but something consciously parked (no data model yet, a deferred supporting point, a saved open question, a sequence gap) → `PASS (with deferrals)`; a core point still ✗, 3 or more open findings, or a field with no origin → `FAIL`. **The report is written on every run, FAIL included** — a FAIL that lives only in the chat is lost by the next `/clear`.
 
-9. **Lint + write + commit.** Suggest that the user runs `REDOCLY_TELEMETRY=off pnpm dlx @redocly/cli lint docs/features/<slug>/contracts/openapi.yaml` (it downloads the tool; nothing is added to the repo). Its `info-license` warning is expected. Write the files, propose commit `api: <slug> contract`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (incl. the verdict and whether `.claude/rules/openapi.md` was bootstrapped) + *Review* (`contracts/openapi.yaml`, `api-sync-report.md`, + `events.md` if the feature has integration events) + *Run next*: on `PASS` / `PASS (with deferrals)` → `/clear`, then `/sdlc:break-tasks <slug>`; on `FAIL` → the fix-the-source command the report names (`/create-prd`, `/sdlc:complete-sequence-diagrams` or `/design-data-model <slug>`), then `/design-api <slug> --reconcile`. A `FAIL` never hands off to `break-tasks`.
-
-### Reconcile mode
-
-`/design-api <slug> --reconcile`. Re-derives after an upstream artifact changed (typically `data-model.md` arrived or was tightened after a thinner first pass). It re-reads inputs, tightens loose types where the model now has a constraint, refreshes the field-origins confidence column, and — the most important part — surfaces any field that **had** an inferred origin but **now disagrees** with the model. That disagreement is real drift, not stale incompleteness.
+9. **Lint + write + commit.** Suggest that the user runs `REDOCLY_TELEMETRY=off pnpm dlx @redocly/cli lint docs/features/<slug>/contracts/openapi.yaml` (it downloads the tool; nothing is added to the repo). Its `info-license` warning is expected. Write the files, propose commit `10: API contract for <slug>`. Then **emit the stage-handoff block** per [`../_shared/handoff.md`](../_shared/handoff.md) — *What I did* (incl. the verdict and whether `.claude/rules/openapi.md` was bootstrapped) + *Review* (`contracts/openapi.yaml`, `api-sync-report.md`, + `events.md` if the feature has integration events) + *Run next*: on `PASS` / `PASS (with deferrals)` → `/clear`, then `/sdlc:break-tasks <slug>`; on `FAIL` → the fix-the-source command the report names (`/create-prd`, `/sdlc:complete-sequence-diagrams` or `/design-data-model <slug>`), then `/design-api <slug> --reconcile`. A `FAIL` never hands off to `break-tasks`.
 
 ## Definition of Done
 
@@ -176,7 +167,7 @@ If 3 or more findings appear in one run, pause, list them, and ask whether to co
 - `~/.claude/plugins/marketplaces/sdlc/plugin/skills/_shared/surfaces.md` (the `sdlc` plugin's) — the declared `target_surfaces` (read from `sad.md`) pick the contract form; this skill reads, never re-derives.
 - [`../_shared/size-matrix.md`](../_shared/size-matrix.md) — how much to produce for each size: XS/S one resource, M and larger all of them.
 - [`../_shared/handoff.md`](../_shared/handoff.md) — stage-handoff block format.
-- [`./references/drift-check.md`](./references/drift-check.md) — report shape: verdict rules, field-origins table, 5-point drift checklist, deferrals, reconcile semantics, conflict table.
+- [`./references/drift-check.md`](./references/drift-check.md) — report shape: verdict rules, field-origins table, 5-point drift checklist, deferrals, reconcile semantics.
 - [`./templates/rules-openapi-baseline.md`](./templates/rules-openapi-baseline.md) — baseline `.claude/rules/openapi.md` copied at step 2 when missing (HTTP path).
 - [`./templates/openapi.yaml`](./templates/openapi.yaml) — OpenAPI 3.1 scaffold: `BearerAuth`, page wrapper, ProblemDetails schemas.
 - [`./templates/events.md`](./templates/events.md) — integration-event contract scaffold (publisher / consumers / fields / failure).

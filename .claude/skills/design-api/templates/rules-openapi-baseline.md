@@ -13,7 +13,7 @@ paths:
 
 - `docs/features/<slug>/contracts/openapi.yaml` is the source of truth for the HTTP surface. Handlers, clients, mocks and contract tests follow it — never the other way round.
 - The contract is **derived** (`data-model.md` + `sad.md` §6 sequences + `PRD.md` AC) by `/design-api <slug>`. After a hand edit or an upstream change, run `/design-api <slug> --reconcile` so `api-sync-report.md` stays true.
-- `info.version` bumps only with an explicit CHANGELOG line, never silently.
+- `info.version` bumps only with an explicit line in `docs/features/<slug>/CHANGELOG.md`, never silently.
 
 ## Hard rules
 

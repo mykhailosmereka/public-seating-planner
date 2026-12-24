@@ -1,4 +1,4 @@
-# design-api — drift check, report shape, reconcile, conflicts
+# design-api — drift check, report shape, reconcile
 
 The contract is a **derived** artifact: `data-model.md` (typed shape) + `sad.md` §6 sequences
 (error branches, async actors) + `PRD.md` §4/§5 (endpoint list, observable outcomes) → OpenAPI.
@@ -71,7 +71,8 @@ Each point is ✓, ✓ (deferred: …) or ✗ with a one-line diagnostic on ✗.
   contract derived correctly?
 - **supporting** (points 4–5): a failure never blocks on its own, but must be listed. They check
   **contract → sources**: is every source covered by the contract?
-- A **finding** is any point marked ✗, or any row of the conflict table below that applies.
+- A **finding** is any point marked ✗, or any row that applies in the
+  conflict table ("Conflicts — human in the loop" in [`../SKILL.md`](../SKILL.md)).
 
 1. **Endpoint ↔ data-model** *(core)* — every endpoint reads/writes ≥1 entity in `data-model.md`
    (e.g. `DELETE /api/events/{eventId}` removes an `Event`). Without data model,
@@ -147,7 +148,8 @@ after a thinner first pass. The reconcile pass:
 1. Re-reads all inputs.
 2. Tightens loose types where the model now carries a constraint (a bare `string` becomes
    `string` + `maxLength`; a free field becomes an `enum`).
-3. Refreshes the confidence column of Field origins (`low`/`medium` → `high` where a column now backs the field).
+3. Refreshes the confidence column of Field origins (`low`/`medium` → `high` where a column now backs the field)
+   and removes those fields from `unresolved_origins`.
 4. **Surfaces real drift** — any field that *had* an inferred origin but *now disagrees* with the
    model. This is the most important output: stale incompleteness becomes either resolved or a
    genuine conflict, and the two never get confused.
@@ -155,36 +157,12 @@ after a thinner first pass. The reconcile pass:
    `Deferrals` — each entry is closed (and said so) or carried forward; a carried deferral keeps
    the verdict at `PASS (with deferrals)`.
 
-`info.version` is never bumped here — the user bumps semver explicitly with a CHANGELOG line.
-
-## Conflict table — human in the loop
-
-| Conflict | Skill action |
-|---|---|
-| Field in `data-model.md` with no story in PRD covering it | Add it to the schema with a `# unused-in-prd` note in the report; ask the user. |
-| A §6 sequence references a flow that maps to no endpoint | Flag `# orphan-sequence` in the report; ask (forgotten endpoint? internal job?). |
-| PRD §5 constraint contradicts a `data-model.md` constraint | Take the stricter value; flag both; the human resolves which artifact is wrong. |
-| Existing `openapi.yaml` has a field absent from every source | Keep it with a `# manual-addition` note; flag in the report. |
-| A field disappeared from `data-model.md` | Keep it in the YAML with a `# stale` note; surface it — the human removes from the contract or restores in the model. |
-| An existing endpoint would change in a way that breaks its clients | List what breaks and who calls it (search `src/frontend/apps/web/src`); ask: keep it compatible, or accept the break because nothing uses it yet. |
-| An integration event's publisher or consumers differ from `docs/bc-map.md` | Flag both; the human decides which one is right. |
-
-If 3 or more findings appear in one run, pause, list them, and ask whether to continue or fix the sources first.
+`info.version` is never bumped here — the user bumps semver explicitly with a line in
+`docs/features/<slug>/CHANGELOG.md`.
 
 ## Defaults (deviation by ADR only)
 
-A fixed minimum, not invented per feature; an `adr/*.md` overrides any of them and the report
-records "deviation by ADR-NNNN". The same set is written into the repo once as
-`.claude/rules/openapi.md` (Protocol step 2, from `../templates/rules-openapi-baseline.md`); a team
-edit there counts like an ADR for the drift check. A deviation with neither an ADR nor a rules
-edit behind it is a `Deferrals` entry ("needs ADR").
-
-- OpenAPI **3.1.0** — nullability via `type: [string, null]`, never `nullable: true` (3.0 style).
-- Errors are **ProblemDetails**; 400 is a `ValidationProblem` keyed by the camelCase request field.
-- **Page** pagination (`?page=&pageSize=`) wrapped in `{items, page, pageSize, totalCount}`.
-- **No version** in the path (`/api/<resources>`); additive changes only.
-- **camelCase** JSON names; `operationId` = the slice's `WithName`, tag = the module.
-- **`version`** in the response and the update request of an entity with a row version; an older one → 409.
-- **BearerAuth** global; only share links are public, with explicit `security: []`.
-- **404** for someone else's data, never 403.
-- `$ref` mandatory for shared schemas; placeholder data only in `example` blocks (no real PII).
+The defaults are the table under "Defaults" in [`../SKILL.md`](../SKILL.md). An `adr/*.md` overrides
+any of them and the report records "deviation by ADR-NNNN". A team edit in
+`.claude/rules/openapi.md` (written in Protocol step 2) counts like an ADR for the drift check. A
+deviation with neither an ADR nor a rules edit behind it is a `Deferrals` entry ("needs ADR").

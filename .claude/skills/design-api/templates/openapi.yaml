@@ -12,8 +12,8 @@ info:
   title: <Feature> API
   version: 0.1.0
   # One paragraph from PRD.md §1 — WHY this API exists, so a consumer (the web app, the later mobile
-  # app, an AI) reads purpose, not just shape. Bump `version` only with an explicit CHANGELOG line —
-  # never silently.
+  # app, an AI) reads purpose, not just shape. Bump `version` only with an explicit line in
+  # docs/features/<slug>/CHANGELOG.md — never silently.
   description: |
     <why this API exists — one paragraph from PRD.md §1>
 
