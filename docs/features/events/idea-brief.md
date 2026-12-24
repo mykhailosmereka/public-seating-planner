@@ -20,10 +20,10 @@ feasibility_state: confirmed
 "Each user can create one or more events and become their owner. Each event represents an occasion (wedding party, conference, birthday party, special occasion, etc). It should be possible to see the list of owned events, create the new ones, edit the existing ones or open the event's detail page."
 
 ## 2. Problem
-An account can do nothing useful in SeatingPlanner without an event: attendees, seating plans and the Seating Assistant all belong to one. Today the event is a stub with only a name: it has no owner, date or venue, and there are no screens for it. So no host can start planning, and no other context has a real parent to build on.
+An account can do nothing useful in SeatingPlanner without an event: attendees, seating plans and the Seating Assistant all belong to one. Today the event is a stub with only a name: it has no owner, date or location, and there are no screens for it. So no host can start planning, and no other context has a real parent to build on.
 
 ## 3. Users
-- **Primary: one-off hosts.** Private people planning a single occasion (wedding, birthday, dinner). They create one event, rarely go back to the list, and care most about getting started fast. Often the date or venue isn't fixed yet when they sign up.
+- **Primary: one-off hosts.** Private people planning a single occasion (wedding, birthday, dinner). They create one event, rarely go back to the list, and care most about getting started fast. Often the date or location isn't fixed yet when they sign up.
 - **Secondary (later): professional planners.** They run many events and need sorting, archive and duplicate. Most of their value lands after this feature and with paid tiers.
 - **Frequency:** every new account goes through "create event" once. After that, the owner visits the detail page every time they plan.
 
@@ -55,10 +55,10 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 ## 7. Strategic approaches
 
 ### Approach A — Plain Event Essentials
-- **Thesis:** a list of your events, one form with name, date and venue all required, edit, a confirmed delete, and a hub with "coming soon" sections; the limit is shown as a clear message.
-- **For whom:** hosts who already know the date and venue.
+- **Thesis:** a list of your events, one form with name, date and location all required, edit, a confirmed delete, and a hub with "coming soon" sections; the limit is shown as a clear message.
+- **For whom:** hosts who already know the date and location.
 - **Outcome metric:** median time from sign-up to first event: no path today → ≤ 2 min.
-- **Key trade-off:** a host with no venue yet stalls on a required field.
+- **Key trade-off:** a host with no location yet stalls on a required field.
 - **Effort signal:** S
 - **Recommended?** ◯
 
@@ -71,10 +71,10 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 - **Recommended?** ◯
 
 ### Approach C — Name-First, Fill-In-Later
-- **Thesis:** an empty account lands straight in create, where only the name is required; date and venue are added when known. The hub shows a short "next steps" checklist (complete details, add attendees, build a plan), with the parts not built yet marked "coming soon".
-- **For whom:** early-stage hosts with no date or venue fixed.
+- **Thesis:** an empty account lands straight in create, where only the name is required; date and location are added when known. The hub shows a short "next steps" checklist (complete details, add attendees, build a plan), with the parts not built yet marked "coming soon".
+- **For whom:** early-stage hosts with no date or location fixed.
 - **Outcome metric:** median time from sign-up to first event: no path today → ≤ 1 min.
-- **Key trade-off:** an event may lack a date or venue; the list and later contexts must handle incomplete events.
+- **Key trade-off:** an event may lack a date or location; the list and later contexts must handle incomplete events.
 - **Effort signal:** M
 - **Recommended?** ●
 
@@ -83,7 +83,7 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 ### Engineer
 - A: smallest surface; the event is always complete, so downstream contexts need no special cases.
 - B: occasion type touches the domain, onboarding and hub, with no glossary entry or owner; the boundary drifts before the core is stable.
-- C: slightly larger than A, but date and venue become optional across the event's public contract; later readiness logic and duplicate must handle partial events.
+- C: slightly larger than A, but date and location become optional across the event's public contract; later readiness logic and duplicate must handle partial events.
 - All: per-owner unique names, the 1-event limit and the delete notification to other contexts are the same work in every approach.
 
 ### Executive
@@ -92,14 +92,14 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 - C costs a little more than A, protects the 2-minute metric, and gives later contexts a ready-made place on the hub.
 
 ### UX-researcher
-- A: familiar, but "venue unknown" is exactly the validation dead-end the metric rules out.
+- A: familiar, but "location unknown" is exactly the validation dead-end the metric rules out.
 - B: the most personal start, but it adds a question before any value; "coming soon" readiness items may look like broken promises.
 - C: lowest friction; the checklist helps people find what to do next, though hosts may forget to fill in the details without a nudge.
 
 ### Synthesis matrix
 |         | Engineer | Executive | UX |
 |---------|:--------:|:---------:|:--:|
-| App. A  | + minimal, event always complete | + fastest unblock of roadmap | − required venue is a dead-end |
+| App. A  | + minimal, event always complete | + fastest unblock of roadmap | − required location is a dead-end |
 | App. B  | − new concept, larger surface | − L-size delays dependents | 0 delightful, front-loaded friction |
 | App. C  | 0 simple, but partial-event contract | + metric-safe, small extra cost | + lowest friction, clear next steps |
 
@@ -108,7 +108,7 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 ### Trade-offs per approach
 | Approach | Pros | Cons |
 |---|---|---|
-| A | Smallest; complete events everywhere; fastest unblock | Fails hosts with no venue yet; plain first run |
+| A | Smallest; complete events everywhere; fastest unblock | Fails hosts with no location yet; plain first run |
 | B | Personal, guided; clear upgrade moment | Large; new concept; tailored content for unbuilt modules |
 | C | Fastest first event; checklist guides the next step | Incomplete events in the list and downstream; needs nudges to fill in details |
 
@@ -144,20 +144,20 @@ Onboarding, list, hub and delete behaviour couldn't be verified for any of these
 - **State**: confirmed
 
 ## 13. Recommendation
-**Selected: Approach C — Name-First, Fill-In-Later.** The user picked C over Claude's initial pick, A, to protect the success metric. A host who hasn't booked a venue can still create an event in under a minute, which removes the gap the UX review flagged for A ("− required venue is a dead-end", §8). C also scores "+ metric-safe, small extra cost" with the Executive lens. It targets the competitive gap in §6: competitors gate the free tier late or by guest count, and none lets you start with just a name and states the limit up front. RICE is 80 (§11) at 3 person-weeks, and Feasibility is 3/3 ☑ confirmed (§12), so the extra week over A fits the MVP window. The cost is the Engineer's "0 partial-event contract" (§8): date and venue become optional, and the glossary has been updated to match.
+**Selected: Approach C — Name-First, Fill-In-Later.** The user picked C over Claude's initial pick, A, to protect the success metric. A host who hasn't booked a location can still create an event in under a minute, which removes the gap the UX review flagged for A ("− required location is a dead-end", §8). C also scores "+ metric-safe, small extra cost" with the Executive lens. It targets the competitive gap in §6: competitors gate the free tier late or by guest count, and none lets you start with just a name and states the limit up front. RICE is 80 (§11) at 3 person-weeks, and Feasibility is 3/3 ☑ confirmed (§12), so the extra week over A fits the MVP window. The cost is the Engineer's "0 partial-event contract" (§8): date and location become optional, and the glossary has been updated to match.
 
-**Locked-in pointer:** the PRD must specify name-only create, a filled-in-later date and venue, the hub's next-steps checklist, the list order for undated events, a delete that cascades to other contexts, and the 1-event limit message.
+**Locked-in pointer:** the PRD must specify name-only create, a filled-in-later date and location, the hub's next-steps checklist, the list order for undated events, a delete that cascades to other contexts, and the 1-event limit message.
 
 ## 14. Parked & rejected approaches
 | # | Approach | Status | Reason | Revisit trigger |
 |---|---|:---:|---|---|
-| A | Plain Event Essentials | parked | Required venue blocks early-stage hosts, the main segment | Downstream contexts find events with no date or venue too costly to handle |
+| A | Plain Event Essentials | parked | Required location blocks early-stage hosts, the main segment | Downstream contexts find events with no date or location too costly to handle |
 | B | Guided Occasion Onboarding | parked | L effort and a new concept; delays the work Events exists to unblock | Paid tiers ship, and upgrade conversion or occasion-specific content becomes a goal |
 
 ## 15. Open questions
-- [x] Update bc-map § Events and SPEC AC-4 to say date and venue are optional until known (done 2026-12-12, with the glossary).
+- [x] Update bc-map § Events and SPEC AC-4 to say date and location are optional until known (done 2026-12-12, with the glossary).
 - [ ] How should delete guarantee that other contexts' data is gone if a notification is lost (privacy)? Owner: Mykhailo Smereka, due: architecture design.
-- [ ] Should the hub or list nudge owners to add a missing date or venue, and when? Owner: Mykhailo Smereka, due: write-prd.
+- [ ] Should the hub or list nudge owners to add a missing date or location, and when? Owner: Mykhailo Smereka, due: write-prd.
 - [ ] Reach of 100 per quarter is a guess; revisit after the first month of sign-ups. Owner: Mykhailo Smereka, due: 1 month after launch.
 
 ## Related

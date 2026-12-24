@@ -34,7 +34,7 @@ Idea author (PM / Eng / CTO / anyone). Tech Lead joins at multi-perspective revi
 
 ## Inputs
 
-- `<slug>` — kebab-case, short (`seat-constraints`, `venue-handout`). If the user didn't give one — suggest 2-3 options based on the idea.
+- `<slug>` — kebab-case, short (`seat-constraints`, `location-handout`). If the user didn't give one — suggest 2-3 options based on the idea.
 - (Optional) prior notes / links / ticket the user already has.
 
 ## Depth regulator (first checkpoint)
@@ -302,19 +302,19 @@ ADR (`sdlc:architecture-design`) is NOT called at gate 1 — it's a gate 3 conce
 
 ## Example invocation
 
-> **User:** «interview a feature: three organisers asked this month for something they can hand to the venue staff on the day — who sits at which table»
+> **User:** «interview a feature: three organisers asked this month for something they can hand to the location staff on the day — who sits at which table»
 >
 > **Skill behavior (planning-mode-friendly flow):**
 >
 > **— Plan mode (read-only) —**
-> 1. **Phase 0** — suggests slug `venue-handout`. User confirms. **Read** template and root `CONTEXT.md`. NO copy yet.
+> 1. **Phase 0** — suggests slug `location-handout`. User confirms. **Read** template and root `CONTEXT.md`. NO copy yet.
 > 2. **Phase 1** — AskUserQuestion: «describe the idea in 1-3 sentences». Captures the raw paragraph verbatim in session memory as the §1 draft.
 > 3. **Phase 2** — Socratic batch 1 (AskUserQuestion): «who uses the handout — ushers, caterers, the organiser?» «how big are the events where this hurts?» Batch 2 (AskUserQuestion): «what do organisers do today — screenshots, spreadsheets?» «what does 'it worked' mean — which metric?»
-> 4. **Phase 3** — the term «venue handout» shows up in the answers → added to `pending_glossary_terms` (fix-term is called in Phase 12, because it writes CONTEXT.md).
+> 4. **Phase 3** — the term «location handout» shows up in the answers → added to `pending_glossary_terms` (fix-term is called in Phase 12, because it writes CONTEXT.md).
 > 5. **Phase 4** — Claude runs WebSearch for seating-chart tools with printouts or staff views (e.g. AllSeated, Social Tables, Planning Pod). Builds the §6 table in session memory.
 > 6. **Phase 5** — 3 parallel sub-agents (single message):
 >    - A (simple): «Printable table list» — one page per table with attendee names, S effort.
->    - B (ambitious): «Live venue view for staff» — a share link staff open on their phones that follows last-minute changes, L effort.
+>    - B (ambitious): «Live location view for staff» — a share link staff open on their phones that follows last-minute changes, L effort.
 >    - C (balanced): «Printable floor plan with guest index» — the table layout plus an alphabetical attendee → table index, M effort. Takes from B: finding a guest fast; leaves out: live updates.
 > 7. **Phase 6** — 3 sub-agents (Engineer / Executive / UX) review all 3 in parallel. Engineer abstract (no PostgreSQL/EF Core). Synthesis matrix in session memory.
 > 8. **Phase 7** — Claude synthesizes trade-offs + 6 edge cases in session memory (500-attendee event, a guest moved after printing, a Couple split across tables, …).
@@ -324,9 +324,9 @@ ADR (`sdlc:architecture-design`) is NOT called at gate 1 — it's a gate 3 conce
 > 12. **Phase 11** — Claude picks **C (balanced) — Printable floor plan with guest index**. Rationale cites: RICE=60, Feasibility 3/3 ☑, the UX bullet on finding a guest fast, a §6 gap. AskUserQuestion: user accepts.
 >
 > **— ExitPlanMode handoff —**
-> 13. **Phase 11.5** — `ExitPlanMode` with plan: «create dir, copy template, apply fix-term venue handout, fill 15 sections, run self-check, propose commit».
+> 13. **Phase 11.5** — `ExitPlanMode` with plan: «create dir, copy template, apply fix-term location handout, fill 15 sections, run self-check, propose commit».
 >
 > **— Execute (post-plan) —**
-> 14. **Phase 12** — `mkdir docs/features/venue-handout/`, copy template, `sdlc:fix-term venue handout`, Write idea-brief.md with all sections. Frontmatter `status: Confirmed`, `confirmed_at: 2026-12-12`.
+> 14. **Phase 12** — `mkdir docs/features/location-handout/`, copy template, `sdlc:fix-term location handout`, Write idea-brief.md with all sections. Frontmatter `status: Confirmed`, `confirmed_at: 2026-12-12`.
 > 15. **Phase 13** — self-check: 15 sections ✓, no PostgreSQL/EF Core in body ✓, 4.2 pages ✓, citations ✓.
-> 16. **Phase 14** — Commit message proposed: `01: idea-brief for venue-handout` (user executes). Next: PM + Tech Lead → `sdlc:write-prd venue-handout`.
+> 16. **Phase 14** — Commit message proposed: `01: idea-brief for location-handout` (user executes). Next: PM + Tech Lead → `sdlc:write-prd location-handout`.

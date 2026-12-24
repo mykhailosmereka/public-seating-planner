@@ -14,15 +14,15 @@ ticket: ""
 > **Reference module:** N/A — no reference module read; the existing Events stub is known from the architecture map.
 > **External context channels used:** architecture-map: [`docs/architecture-map.md`](../../architecture-map.md) · Project docs: [`docs/bc-map.md` § Events](../../bc-map.md#events), [`SPEC.md`](../../../SPEC.md) AC-3–AC-5, [ADR-0007](../../adr/0007-event-access-verdict.md), [ADR-0008](../../adr/0008-enforce-limits-in-owning-context.md)
 
-**Baseline idea (verbatim):** "An account creates an event with just a name and becomes its owner; the date and venue are added once known. The owner sees a list of their events, edits or deletes them, and opens an event's hub with next steps. Deleting an event removes everything planned for it."
+**Baseline idea (verbatim):** "An account creates an event with just a name and becomes its owner; the date and location are added once known. The owner sees a list of their events, edits or deletes them, and opens an event's hub with next steps. Deleting an event removes everything planned for it."
 
 ## 1. Context
 
-An account can do nothing useful in SeatingPlanner without an event: the attendee list, seating plans and the Seating Assistant all belong to one. Today the event is a stub with only a name. It has no owner, date or venue, and there are no screens for it, so no host can start planning and no other context has a real parent to build on. The primary users are one-off hosts (a wedding, a birthday, a dinner) who create one event, care most about starting fast, and often don't know the date or venue yet when they sign up. Professional planners with many events come later.
+An account can do nothing useful in SeatingPlanner without an event: the attendee list, seating plans and the Seating Assistant all belong to one. Today the event is a stub with only a name. It has no owner, date or location, and there are no screens for it, so no host can start planning and no other context has a real parent to build on. The primary users are one-off hosts (a wedding, a birthday, a dinner) who create one event, care most about starting fast, and often don't know the date or location yet when they sign up. Professional planners with many events come later.
 
 Events comes first because it unblocks the rest of the MVP: Attendees, Seating Plans and the Seating Assistant all attach to an owned event, and none of them can be built properly against a stub. There is no external deadline; the pressure is internal sequencing inside the ~2-month MVP.
 
-Committed approach (idea-brief §13): **Approach C — Name-First, Fill-In-Later.** An account with no events lands straight in create, where only the name is required; the date and venue are added when known. The event hub shows the event's details, with entry points for the parts not built yet (attendees, seating plans) marked as coming soon. The brief's next-steps checklist on the hub is deferred (§3); until then, "Date not set" and "Venue not set" in the list and hub are the only prompt to fill in missing details. The cost is that an event may lack a date or venue, so the list and every later context must handle incomplete events.
+Committed approach (idea-brief §13): **Approach C — Name-First, Fill-In-Later.** An account with no events lands straight in create, where only the name is required; the date and location are added when known. The event hub shows the event's details, with entry points for the parts not built yet (attendees, seating plans) marked as coming soon. The brief's next-steps checklist on the hub is deferred (§3); until then, "Date not set" and "Location not set" in the list and hub are the only prompt to fill in missing details. The cost is that an event may lack a date or location, so the list and every later context must handle incomplete events.
 
 Traceability and decisions:
 - Domain rules come from `docs/bc-map.md` § Events: owner-only access (any other account sees no such event), names unique per owner (trimmed, case-insensitive), one calendar date with no time, past dates allowed, delete removes the event for good and the other contexts delete their data for it. Other contexts ask Events whether an account may see or change an event (ADR-0007).
@@ -56,21 +56,21 @@ Traceability and decisions:
 ### US-01: Create an event by name
 **As an** account
 **I want** to create an event by giving only its name
-**So that** I can start planning before the date or venue is fixed
+**So that** I can start planning before the date or location is fixed
 
 ### US-02: Fill in details later
 **As an** owner
-**I want** to add, change or clear the event's name, date and venue at any time
+**I want** to add, change or clear the event's name, date and location at any time
 **So that** the event matches what I know as plans firm up
 
 ### US-03: See my events in order
 **As an** owner
-**I want** to see all my events with their date and venue, or a clear "not set", in a predictable order
+**I want** to see all my events with their date and location, or a clear "not set", in a predictable order
 **So that** I can find the event I'm planning and spot what's missing
 
 ### US-04: Open the event hub
 **As an** owner
-**I want** to open an event's hub showing its name, date and venue (or "not set"), with entry points for attendees and seating plans marked as coming soon
+**I want** to open an event's hub showing its name, date and location (or "not set"), with entry points for attendees and seating plans marked as coming soon
 **So that** I have one place per event to plan from
 
 ### US-05: Delete an event for good
@@ -91,14 +91,14 @@ Traceability and decisions:
 ### US-08: Keep my events private
 **As an** owner
 **I want** my events to be invisible to every other account, and every other part of the product to get one answer about who may see them
-**So that** the names and venues of my occasions never leak
+**So that** the names and locations of my occasions never leak
 
 ## 5. Acceptance criteria
 
 ### AC-01 (US-01) — happy
 **Given** an account with no events
 **When** it creates an event giving only the name "Anna & Tom's wedding"
-**Then** the system records the event with that account as its owner, no date and no venue, and opens the event's hub
+**Then** the system records the event with that account as its owner, no date and no location, and opens the event's hub
 
 ### AC-02 (US-01, US-02) — error
 **Given** an account creating an event, or an owner renaming one
@@ -116,12 +116,12 @@ Traceability and decisions:
 **Then** the event is created; names only need to be unique among one owner's own events
 
 ### AC-04 (US-02) — happy
-**Given** an owner whose event has no date and no venue
-**When** they set the date to 14 June 2027 and the venue to "Lakeside Manor"
-**Then** the hub and the list show that date and venue
+**Given** an owner whose event has no date and no location
+**When** they set the date to 14 June 2027 and the location to "Lakeside Manor"
+**Then** the hub and the list show that date and location
 
 ### AC-05 (US-02) — happy
-**Given** an owner whose event has a date and a venue
+**Given** an owner whose event has a date and a location
 **When** they clear the date
 **Then** the event is saved with no date and the list and hub show "Date not set" again
 
@@ -132,8 +132,8 @@ Traceability and decisions:
 
 ### AC-07 (US-02) — error
 **Given** an owner editing an event
-**When** they enter a venue longer than 200 characters
-**Then** nothing is saved and the system shows next to the venue that it can be at most 200 characters
+**When** they enter a location longer than 200 characters
+**Then** nothing is saved and the system shows next to the location that it can be at most 200 characters
 
 ### AC-07b (US-02) — error
 **Given** an owner who has saved 10 edits to their events in the last minute
@@ -151,14 +151,14 @@ Traceability and decisions:
 **Then** the list shows the undated events first ("Book club", then "Zoo trip"), then the upcoming events nearest date first, then past events most recent first; an event dated today counts as upcoming, and events on the same date are ordered by name
 
 ### AC-10 (US-03) — happy
-**Given** an owner with an event that has a date but no venue
+**Given** an owner with an event that has a date but no location
 **When** they open their event list
-**Then** the event's row shows its date and "Venue not set"
+**Then** the event's row shows its date and "Location not set"
 
 ### AC-11 (US-04) — happy
-**Given** an owner with an event that has no date and no venue
+**Given** an owner with an event that has no date and no location
 **When** they open its hub
-**Then** they see the name, "Date not set", "Venue not set", and entry points for attendees and seating plans, both marked as coming soon
+**Then** they see the name, "Date not set", "Location not set", and entry points for attendees and seating plans, both marked as coming soon
 
 ### AC-12 (US-05) — happy
 **Given** an owner viewing their event "Summer Gala"
@@ -228,17 +228,17 @@ Traceability and decisions:
 
 ## 6.1 Security / privacy
 
-- **Data classification:** confidential — event names and venues can identify private people and places (a couple's names, a home address).
-- **Personal data touched:** event name (free text, may contain people's names; low–medium sensitivity), venue (free text, may be a home address; medium), date (low). The owner link ties all three to an account.
+- **Data classification:** confidential — event names and locations can identify private people and places (a couple's names, a home address).
+- **Personal data touched:** event name (free text, may contain people's names; low–medium sensitivity), location (free text, may be a home address; medium), date (low). The owner link ties all three to an account.
 - **AuthZ/AuthN impact:** every event action requires a signed-in account. The owner is always the signed-in account that created the event, never a value the client supplies. Every read and change is allowed only to the owner; Events offers other contexts one verdict for "may this account see / change this event" (ADR-0007).
 - **Abuse cases:**
   - Cross-account access by guessing or sharing an event link: deny by hiding existence — "not found", identical to a never-existing event, so event ids reveal nothing.
   - Leak through other contexts (attendees, plans) of another owner's event: once each context adopts Events' access answer (AC-22), it asks Events first and gets "not found".
-  - Script or markup injection through the name or venue: always shown as plain text, never interpreted, on every screen.
+  - Script or markup injection through the name or location: always shown as plain text, never interpreted, on every screen.
   - Spam-create: the event limit (1) caps creates; edits limited to 10 per minute per account; over that, the edit is refused with a message to try again shortly.
   - Known gap — another account's attendee list: the existing attendee list doesn't ask Events yet, so any account can read the attendees of any event until the Attendees feature adopts the access answer (AC-22). Accepted for this feature (author's scoping choice).
   - Delete-to-reset (create, use, delete, repeat on the Free tier): accepted — the limit counts events held now, by definition (glossary "event limit").
-- **Security review:** Required — a new ownership boundary and the first personal data (names, venues) in Events.
+- **Security review:** Required — a new ownership boundary and the first personal data (names, locations) in Events.
 
 ## 7. Metrics / KPIs
 

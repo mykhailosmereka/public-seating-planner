@@ -24,7 +24,7 @@ erDiagram
         uuid OwnerId "account id, no FK"
         varchar Name "max 100, unique per owner ignoring case"
         date Date "optional"
-        varchar Venue "optional, max 200"
+        varchar Location "optional, max 200"
         timestamptz CreatedOn "UTC"
         xid xmin "row version, system column"
     }
@@ -42,7 +42,7 @@ erDiagram
 | `OwnerId` | uuid | required; a plain id, no FK (Accounts is another context) | **new**; from `ICurrentAccount`, never from the request; never changes after create |
 | `Name` | character varying(100) | required, `HasMaxLength(Event.NameMaxLength)` | exists; 3–100 characters after trimming (AC-02), stored trimmed |
 | `Date` | date | optional (`DateOnly?`) | **new**; one calendar day, past dates allowed (AC-06); null = "Date not set" |
-| `Venue` | character varying(200) | optional, `HasMaxLength(Event.VenueMaxLength)` | **new**; at most 200 characters (AC-07), stored trimmed; blank becomes null = "Venue not set" |
+| `Location` | character varying(200) | optional, `HasMaxLength(Event.VenueMaxLength)` | **new**; at most 200 characters (AC-07), stored trimmed; blank becomes null = "Location not set" |
 | `CreatedOn` | timestamp with time zone | required, UTC, set by the factory | **new**; the PRD §7 KPI "first sign-in to first event created" needs it |
 | `xmin` (`Version`) | xid | row version, `IsRowVersion()` | **new** in the model only: PostgreSQL already keeps `xmin`, no column is added; a stale save → 409 (AC-08) |
 
@@ -74,16 +74,16 @@ erDiagram
 ### Events
 
 - **Entity changes** (`src/SeatingPlanner.Modules.Events/Domain/Event.cs`):
-  - New properties: `Guid OwnerId`, `DateOnly? Date`, `string? Venue`, `DateTimeOffset CreatedOn`, `uint Version`, all with `private set`.
+  - New properties: `Guid OwnerId`, `DateOnly? Date`, `string? Location`, `DateTimeOffset CreatedOn`, `uint Version`, all with `private set`.
   - Constants: `NameMinLength = 3` (moved here from `CreateEvent`), `NameMaxLength = 100` (exists), `VenueMaxLength = 200`.
-  - `Create(Guid ownerId, string name, DateTimeOffset createdOn)`, plus the `internal` overload with an explicit `id` for seeds and tests. Guards: `ownerId` not empty; name trimmed, then 3–100 characters; `createdOn` in UTC (same guard as `Attendee.Create`). `Date` and `Venue` start as null (AC-01).
-  - `UpdateDetails(string name, DateOnly? date, string? venue)` replaces all three together, with the same name guard; venue trimmed, blank → null, at most 200 characters.
+  - `Create(Guid ownerId, string name, DateTimeOffset createdOn)`, plus the `internal` overload with an explicit `id` for seeds and tests. Guards: `ownerId` not empty; name trimmed, then 3–100 characters; `createdOn` in UTC (same guard as `Attendee.Create`). `Date` and `Location` start as null (AC-01).
+  - `UpdateDetails(string name, DateOnly? date, string? location)` replaces all three together, with the same name guard; location trimmed, blank → null, at most 200 characters.
 - **EF configuration** (`Persistence/EventsDbContext.cs`, `OnModelCreating`), added to the existing `Id` and `Name` configuration:
 
   ```csharp
   // The account lives in the Accounts context: OwnerId is a plain id, never a foreign key.
   entity.Property(e => e.OwnerId).IsRequired();
-  entity.Property(e => e.Venue).HasMaxLength(Event.VenueMaxLength);
+  entity.Property(e => e.Location).HasMaxLength(Event.VenueMaxLength);
   entity.Property(e => e.CreatedOn).IsRequired();
   entity.Property(e => e.Version).IsRowVersion();
   // The unique index on (OwnerId, lower(Name)) is in the AddEventOwnerAndDetails migration:
@@ -100,7 +100,7 @@ erDiagram
 | 1 | `AddColumn "Events"."OwnerId"` — change to `nullable: true`, remove `defaultValue` | `DropColumn` |
 | 2 | `AddColumn "Events"."CreatedOn"` — change to `nullable: true`, remove `defaultValue` | `DropColumn` |
 | 3 | `AddColumn "Events"."Date"` (as generated) | `DropColumn` |
-| 4 | `AddColumn "Events"."Venue"` (as generated) | `DropColumn` |
+| 4 | `AddColumn "Events"."Location"` (as generated) | `DropColumn` |
 | 5 | `AddColumn "Events"."xmin"` (as generated; Npgsql emits no SQL for it) | `DropColumn` (no SQL either) |
 | 6 | `migrationBuilder.Sql(...)`: backfill, below | none needed: the backfilled columns are dropped |
 | 7 | `AlterColumn "Events"."OwnerId"` to `nullable: false` | none needed: the column is dropped |
@@ -139,7 +139,7 @@ None in this feature. Attendees will delete its rows when it handles `EventDelet
 
 In `Persistence/EventsDatabaseInitializer.cs`: idempotent, fixed ids, `CreatedOn` a fixed UTC timestamp. Dates are relative to the UTC day the row is inserted, so a fresh database covers every band of the list.
 
-| Id | Name | Owner | Date | Venue |
+| Id | Name | Owner | Date | Location |
 |---|---|---|---|---|
 | `01a1ca7a-ae00-7b0f-9c06-2cc1ea1f1255` | Annual Company Dinner | `DevelopmentAccount.Id` | today + 30 days | Grand Hall |
 | `01a1ca7a-ae01-7e45-b80f-eea672ad52f0` | Smith & Jones Wedding | `DevelopmentAccount.Id` | today + 1 year | Lakeside Manor |
@@ -150,13 +150,13 @@ In `Persistence/EventsDatabaseInitializer.cs`: idempotent, fixed ids, `CreatedOn
 
 The second account exists only as an id in the initializer; opening its event in Development must answer "not found" (AC-21).
 
-**Existing Development databases:** the seed never changes rows that already exist, so after this migration the first five events stay without a date or venue. To get the dates, delete those events and restart (the seed adds them again), or recreate the database.
+**Existing Development databases:** the seed never changes rows that already exist, so after this migration the first five events stay without a date or location. To get the dates, delete those events and restart (the seed adds them again), or recreate the database.
 
 No reference data: nothing goes into `HasData`.
 
 ## Test fixtures
 
-- `Event.Create(ownerId, name, createdOn)` — an event with no date or venue; call `UpdateDetails(...)` on it for a dated or placed one. Owners are fixed test GUIDs; names and venues are made up.
+- `Event.Create(ownerId, name, createdOn)` — an event with no date or location; call `UpdateDetails(...)` on it for a dated or placed one. Owners are fixed test GUIDs; names and locations are made up.
 
 **Existing tests that break** (in `tests/SeatingPlanner.Modules.Events.Tests`):
 - Every `Event.Create(name)` call needs an owner and a creation time.

@@ -99,7 +99,7 @@ C4Container
 
 | Module (context) | Path | Layers | Wired at | Status at `197079b` |
 |---|---|---|---|---|
-| Events (supporting) | `src/SeatingPlanner.Modules.Events` (+ `.Contracts`) | `Domain/`, `Features/`, `Persistence/` | `Server/Program.cs:16,39`, `MigrationService/Program.cs:13` | `Event` has only `Id`, `Name` (`Domain/Event.cs:17-19`). Slices: `CreateEvent`, `GetEvent`, `GetEvents`. Contracts project empty. Missing from bc-map: date, venue, owner, status, archive, duplicate, delete, limit, published events, queries. |
+| Events (supporting) | `src/SeatingPlanner.Modules.Events` (+ `.Contracts`) | `Domain/`, `Features/`, `Persistence/` | `Server/Program.cs:16,39`, `MigrationService/Program.cs:13` | `Event` has only `Id`, `Name` (`Domain/Event.cs:17-19`). Slices: `CreateEvent`, `GetEvent`, `GetEvents`. Contracts project empty. Missing from bc-map: date, location, owner, status, archive, duplicate, delete, limit, published events, queries. |
 | Attendees (supporting) | `src/SeatingPlanner.Modules.Attendees` (+ `.Contracts`) | `Domain/`, `Features/`, `Persistence/` | `Server/Program.cs:17,40`, `MigrationService/Program.cs:14` | `Attendee` has `Id`, `EventId`, `FullName`, `CreatedOn` (`Domain/Attendee.cs:23-30`). Slice: `GetAttendees` (paged, sorted). Contracts project empty. Missing: notes, add/edit/remove, groups, rules, CSV import, limit, events, `EventDeleted`/`EventDuplicated` handlers. |
 | Accounts (generic) | `src/SeatingPlanner.Modules.Accounts` | `README.md` only | — | Not started (Cognito ACL planned). |
 | Subscriptions (generic) | `src/SeatingPlanner.Modules.Subscriptions` | `README.md` only | — | Not started. |
@@ -166,7 +166,7 @@ Full rules: `.claude/rules/backend-modules.md`, `backend-tests.md`, `frontend.md
 - **Contracts are empty and do not reference `Shared`** — the first cross-module query or event fills them; no module may reference another module's project (architecture test).
 - **No events in use.** Transport exists, nothing publishes or handles. In-memory channel loses events in flight on a crash and failed handlers are not retried (accepted; outbox later, ADR-0003).
 - **Auth only in Development.** No JWT/Cognito scheme, so outside Development there is no authentication; endpoints are anonymous (`EventsModule.cs:29`, `AttendeesModule.cs:27`) and `/api` has no `RequireAuthorization`. Requiring auth comes with owners (Events) / Accounts. The dev scheme must never be registered outside Development.
-- **Event model is a stub** vs bc-map (no date, venue, owner, status, archive). `CreateEvent` checks name uniqueness globally with no index (`CreateEvent.cs:38-50`), against ADR-0004; fix when Event gets an owner (decision 8).
+- **Event model is a stub** vs bc-map (no date, location, owner, status, archive). `CreateEvent` checks name uniqueness globally with no index (`CreateEvent.cs:38-50`), against ADR-0004; fix when Event gets an owner (decision 8).
 - **Orphaned attendees.** No FK and no `EventDeleted` handler yet (the comment at `AttendeesDbContext.cs:23` anticipates one); `GetAttendees` returns an empty page for an unknown event.
 - **Events migration history** contains `AddAttendees` + `RemoveAttendees` from before the split; data was not moved (dev seed re-creates it).
 - **AI rules (bc-map § AI features):** shared Claude client in `Shared`, per-context ACL, deterministic fallback, credit reservation via Subscriptions; tests use hand-written fakes, never the real API.
