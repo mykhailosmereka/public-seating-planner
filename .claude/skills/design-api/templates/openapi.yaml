@@ -1,47 +1,45 @@
 # Template for design-api — copied to docs/features/<slug>/contracts/openapi.yaml, then DERIVED:
-#   fields + constraints  ← data-model.md (every field traces to a column; copy maxLength/pattern/enum)
+#   fields + maxLength    ← data-model.md (every field traces to a column)
+#   other validation      ← PRD.md §5 (minimum length, pattern, allowed values)
 #   error responses       ← sad.md §6 sequence alt-branches (one response per branch)
 #   endpoint list + shape ← PRD.md §4 user stories / §5 acceptance criteria
-# Replace every <...>. Keep the conventions baked in below (3.1, BearerAuth, cursor page,
-# {code,message,details?} envelope). Schema NAMES use the domain language from data-model.md —
-# never a Go/TS/Python idiom, never a driver's error type.
+# Replace every <...>. Keep the conventions baked in below (3.1, BearerAuth, page + pageSize,
+# ProblemDetails, camelCase). Schema NAMES use the domain language from data-model.md —
+# never a C# or EF type name, never a database error.
 openapi: 3.1.0
 
 info:
   title: <Feature> API
   version: 0.1.0
-  # One paragraph from PRD.md §1 — WHY this API exists, so a consumer (another team, an AI) reads
-  # purpose, not just shape. Bump `version` only with an explicit CHANGELOG line — never silently.
+  # One paragraph from PRD.md §1 — WHY this API exists, so a consumer (the web app, the later mobile
+  # app, an AI) reads purpose, not just shape. Bump `version` only with an explicit CHANGELOG line —
+  # never silently.
   description: |
     <why this API exists — one paragraph from PRD.md §1>
 
 servers:
-  - url: https://api.example.com
-    description: Production
-  - url: http://localhost
-    description: Local
+  - url: /
+    description: Same address as the web app
 
-# Global default — every operation requires a bearer token unless it overrides with `security: []`.
+# Global default — every operation requires a bearer token unless it overrides with `security: []`
+# (share links only, ADR-0005).
 security:
   - BearerAuth: []
 
 paths:
-  # One block per endpoint, one (or more) endpoint per PRD §4 user story. Cursor pagination on lists.
-  /api/v1/<resources>:
+  # One block per endpoint, one (or more) endpoint per PRD §4 user story. Page + pageSize on lists.
+  /api/<resources>:
     get:
       summary: <list ...>
-      operationId: list<Resources>
+      operationId: Get<Resources>
       parameters:
+        # Invalid paging values fall back to the defaults instead of a 400 (as GetAttendees does).
         - in: query
-          name: after
-          description: cursor — id of the last item seen; the page starts after it
-          schema: { type: string, format: uuid }
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
         - in: query
-          name: before
-          schema: { type: string, format: uuid }
-        - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
       responses:
         "200":
           description: OK
@@ -50,41 +48,46 @@ paths:
               schema: { $ref: "#/components/schemas/<Resource>Page" }
         # One response per error branch in this flow's sad.md §6 alt-block (e.g. 401 from BearerAuth).
         "401":
-          $ref: "#/components/responses/Error"
+          $ref: "#/components/responses/Problem"
 
     post:
       summary: <create ...>
-      operationId: create<Resource>
-      parameters:
-        # Mutating + retriable (a §6 flow shows a retry note / async actor) ⇒ Idempotency-Key required.
-        - in: header
-          name: Idempotency-Key
-          required: true
-          description: client-generated key; the server returns the first result on retry (TTL <N>h)
-          schema: { type: string, format: uuid }
+      operationId: Create<Resource>
+      # Add an Idempotency-Key header only when the PRD, the SAD or an ADR asks for safe client retries.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/<Resource>Create" }
+            schema: { $ref: "#/components/schemas/Create<Resource>Request" }
             example:
               # placeholder data only — never real PII
-              title: "Test <Resource>"
+              name: "Test <Resource>"
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema: { $ref: "#/components/schemas/<Resource>" }
-        # Each remaining response = one alt-branch from sad.md §6 (validation / authorization / conflict).
-        "409":
-          description: <conflict — name the invariant, e.g. duplicate slug>
+        # Each remaining response = one alt-branch from sad.md §6 (validation / not found / conflict).
+        "400":
+          description: <invalid input, or a duplicate name>
           content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ValidationProblemDetails" }
               example:
-                code: "<module>.<error_name>"   # neutral snake_case convention
-                message: "<human-readable reason>"
+                title: "One or more validation errors occurred."
+                status: 400
+                errors:
+                  name: ["<message shown next to the field>"]
+        "409":
+          description: <conflict — name the rule, e.g. the event limit is reached>
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+              example:
+                title: "<short reason>"
+                status: 409
+                detail: "<what the user can do; no names or other personal data>"
 
 components:
   securitySchemes:
@@ -94,59 +97,67 @@ components:
       bearerFormat: JWT
 
   responses:
-    Error:
-      description: Error — unified envelope
+    Problem:
+      description: Error — ProblemDetails
       content:
-        application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ProblemDetails" }
 
   schemas:
-    # Unified error envelope. `code` is the neutral `module.error_name` convention (a naming rule,
-    # not a language artifact) — it must exist in the repo's error definitions (drift point 2).
-    Error:
+    # RFC 9457, as ASP.NET Core returns it. Left open: the framework adds fields such as `traceId`.
+    ProblemDetails:
       type: object
-      required: [code, message]
-      additionalProperties: false
       properties:
-        code:
-          type: string
-          pattern: "^[a-z_]+\\.[a-z_]+$"
-          example: "<module>.<error_name>"
-        message: { type: string }
-        details:
-          type: object
-          description: optional structured context (field errors, conflicting id, …)
+        type: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+        status: { type: [integer, "null"] }
+        detail: { type: [string, "null"] }
+        instance: { type: [string, "null"] }
+
+    # 400 only. Keys are the camelCase request fields.
+    ValidationProblemDetails:
+      allOf:
+        - $ref: "#/components/schemas/ProblemDetails"
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
 
     # One schema per data-model.md entity. Every property traces to a column; copy its constraints.
     <Resource>:
       type: object
-      required: [id]
+      required: [id, name, status, description, createdOn]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
-        # Bounded text → maxLength from the model's varchar(N); nullable → type: [string, null].
-        title: { type: string, maxLength: 200 }
-        # Closed set → enum from the model's enumerated type.
+        # Bounded text → maxLength from the model's HasMaxLength(N).
+        name: { type: string, maxLength: 100 }
+        # Closed set → enum from the PRD's allowed values.
         status: { type: string, enum: [<value_a>, <value_b>] }
-        # Nullable column — 3.1 style, NOT `nullable: true`.
+        # Nullable column — 3.1 style, NOT `nullable: true`. Always present, null when not set.
         description: { type: [string, "null"] }
-        created_at: { type: string, format: date-time }
+        createdOn: { type: string, format: date-time }
 
-    <Resource>Create:
+    Create<Resource>Request:
       type: object
-      required: [title]
+      required: [name]
       additionalProperties: false
       properties:
-        title: { type: string, maxLength: 200 }
+        # minLength from PRD §5, maxLength from the model.
+        name: { type: string, minLength: 3, maxLength: 100 }
 
-    # Cursor page wrapper for every list response — never offset.
+    # Page wrapper for every paged list response.
     <Resource>Page:
       type: object
-      required: [items, has_next, has_prev]
+      required: [items, page, pageSize, totalCount]
       properties:
         items:
           type: array
           items: { $ref: "#/components/schemas/<Resource>" }
-        has_next: { type: boolean }
-        has_prev: { type: boolean }
-        next_cursor: { type: [string, "null"], format: uuid }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalCount: { type: integer }

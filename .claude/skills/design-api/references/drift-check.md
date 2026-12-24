@@ -37,7 +37,7 @@ Exactly one of three values, so two people reading the same findings reach the s
 
 Per-point marks: **✓** (holds, or Accept-as-is recorded with the reason — a conscious decision,
 nothing pending), **✓ (deferred: one line)** (holds for now, a later run tightens it — e.g.
-"no error registry yet, reconcile when the repo defines it"), **✗ (one-line diagnostic)**.
+"no §6 flow for the 429 yet, reconcile when it is drawn"), **✗ (one-line diagnostic)**.
 Accept-as-is on a core point is a ✓, not a deferral: the mismatch has an owner's decision behind
 it and will not change on its own. A deferral is anything that *waits for* a later artifact or run.
 
@@ -48,10 +48,11 @@ One row per `(operation, schema_field)` pair, so every field in the contract is 
 ```
 | schema_path                | origin                                  | confidence |
 |----------------------------|-----------------------------------------|------------|
-| createLesson.title         | data-model.md → lesson.title (≤200)     | high       |
-| createLesson.module_id     | data-model.md → lesson.module_id (FK)   | high       |
-| listLessons.next_cursor    | derived (cursor wrapper convention)     | high       |
-| publishLesson.published_at | inferred from PRD §5 AC-4, no column    | low        |
+| CreateEvent.name           | data-model.md → Events.Name (≤100)      | high       |
+| UpdateEvent.location       | data-model.md → Events.Location (≤200)  | high       |
+| GetAttendees.totalCount    | derived (page wrapper convention)       | high       |
+| GetEvents.eventLimit       | inferred from PRD §5 AC-18, no column   | medium     |
+| GetEvents.today            | inferred from a §6 message name only    | low        |
 ```
 
 - **high** — field maps to a `data-model.md` column with a matching type/constraint.
@@ -68,16 +69,17 @@ Each point is ✓, ✓ (deferred: …) or ✗ with a one-line diagnostic on ✗.
 the **back-feed** direction (every source is covered by the contract).
 
 1. **Endpoint ↔ data-model** *(core)* — every endpoint reads/writes ≥1 entity in `data-model.md`
-   (e.g. `POST /lessons/{id}/publish` mutates `lesson.status`). In scenario B (data-model absent),
+   (e.g. `DELETE /api/events/{eventId}` removes an `Event`). In scenario B (data-model absent),
    fall back to: every endpoint maps to a PRD §4 user story.
-2. **Error code ↔ repo error definition** *(core)* — every `code` in an `Error` response exists in
-   the repo's error definitions, **checked in the form the repo uses**. Detect that form first —
-   a constants/enum file, an error registry, a sentinel module, a generated table — and match
-   against it; do **not** assume any one language or a Go-style `domain/errors.go`. If the repo
-   has no central error list yet, record "no error registry found — codes are the contract's
-   proposal; reconcile when the repo defines them" rather than failing the point.
-3. **Validation ↔ constraint** *(core)* — `maxLength` / `pattern` / `enum` in the contract align
-   with the bounded types and uniqueness/format constraints in `data-model.md`. Scenario B:
+2. **Error ↔ repo error form** *(core)* — every error response is ProblemDetails with a status this
+   repo uses for that case: 400 `ValidationProblem` keyed by a field the request has, 404 for not
+   found or not yours, 409 for a limit, a stale save or a read-only event, 429 for a rate limit.
+   There is no list of error codes to match against. The point fails when an error has another
+   shape, a 403 reveals someone else's data, or one operation returns the same status for two
+   reasons and the user hasn't decided how the client tells them apart.
+3. **Validation ↔ constraint** *(core)* — `maxLength` in the contract equals the model's
+   `HasMaxLength`; `minLength` / `pattern` / `enum` match PRD §5; every unique index in
+   `data-model.md` has its 400 keyed by the field. Scenario B:
    record "deferred to reconcile — no data-model.md yet". On a conflict, take the **stricter**
    value and flag both — the human resolves which artifact is wrong.
 4. **Entity / AC ↔ endpoint (coverage)** *(supporting)* — the reverse of point 1. Every entity in
@@ -170,8 +172,10 @@ edit there counts like an ADR for the drift check. A deviation with neither an A
 edit behind it is a `Deferrals` entry ("needs ADR").
 
 - OpenAPI **3.1.0** — nullability via `type: [string, null]`, never `nullable: true` (3.0 style).
-- Error envelope **`{code, message, details?}`**, `code` = neutral `module.error_name` snake_case.
-- **Cursor** pagination (`?after=&before=&limit=`) wrapped in `{items, has_next, has_prev, next_cursor}` — never offset.
-- **URL** versioning (`/api/v1/...`) — never a `?v=2` query param.
-- **BearerAuth** global; a public endpoint declares explicit `security: []`.
+- Errors are **ProblemDetails**; 400 is a `ValidationProblem` keyed by the camelCase request field.
+- **Page** pagination (`?page=&pageSize=`) wrapped in `{items, page, pageSize, totalCount}`.
+- **No version** in the path (`/api/<resources>`); additive changes only.
+- **camelCase** JSON names.
+- **BearerAuth** global; only share links are public, with explicit `security: []`.
+- **404** for someone else's data, never 403.
 - `$ref` mandatory for shared schemas; placeholder data only in `example` blocks (no real PII).

@@ -1,8 +1,7 @@
 <!-- Template for design-api — copied to docs/features/<slug>/contracts/events.md ONLY when the -->
-<!-- feature has async flows (a sad.md §6 sequence with a <message-bus> / <external-system> -->
-<!-- participant, an enqueue/deliver message, or a retry note). One `## Event` block per async -->
-<!-- message in the sequences. Event names use the domain language from data-model.md, not a -->
-<!-- broker/library idiom. Delete this file if the feature is fully synchronous. -->
+<!-- feature publishes or handles integration events (a sad.md §6 sequence with a <message-bus> -->
+<!-- participant). One `## Event` block per event in the sequences. Names use the domain language -->
+<!-- of docs/bc-map.md. Delete this file if the feature has no integration events. -->
 ---
 status: Draft
 owner: "<Backend Lead>"
@@ -13,48 +12,45 @@ feature_size: M
 
 # Events — <feature>
 
-Async contract for the flows drawn in `sad.md` §6. Each event is a published fact; subscribers
-read it. Like the OpenAPI contract, this is **derived** from the sequences — every event here
-maps to an enqueue/deliver message in a §6 diagram.
+Integration events (ADR-0003) for the flows drawn in `sad.md` §6. Each event is a fact one module
+publishes; other modules handle it. Like the OpenAPI contract, this is **derived** from the
+sequences — every event here maps to a publish or deliver message in a §6 diagram.
 
-## Channel: `<channel-name>`
+## Channel: in-process
 
-- **Producer:** `<service>` — the building block that owns the flow.
-- **Consumers:** `<list of services / jobs that subscribe>`.
-- **Delivery:** at-least-once | exactly-once.
-- **Ordering:** key-based (by `<field>`) | none.
+- **Publisher:** `<Module>` — the module that owns the data. It publishes after its own `SaveChangesAsync` succeeded.
+- **Consumers:** `<modules that handle it>` (docs/bc-map.md, Published / Consumes).
+- **Delivery:** through the in-memory channel; an event still in it when the Server stops is lost. The later outbox delivers at least once.
+- **Ordering:** don't rely on it.
 
-## Event: `<module>.<action>.v<N>`
+## Event: `<EventName>`
 
-<!-- Name = the neutral `module.action.vN` convention. The envelope mirrors the HTTP error model's -->
-<!-- spirit: a small, stable, machine-readable head + a typed `data` body. -->
+<!-- A past-tense name: EventDeleted, AttendeeRemoved. -->
 
-```json
-{
-  "event_id": "<uuid>",
-  "event_type": "<module>.<action>",
-  "version": <N>,
-  "occurred_at": "<iso8601>",
-  "data": {
-    "<field>": "<type — traces to a data-model.md column where one exists>"
-  }
-}
+```csharp
+public sealed record <EventName>(Guid <EntityId>) : IntegrationEvent;
 ```
 
-- **Required fields:** `<event_id, event_type, version, occurred_at, ...>`.
-- **Origin:** sad.md §6 `<flow name>` → message `<enqueue ...>`.
+<!-- IntegrationEvent already has EventId (the id of this occurrence) and OccurredOn (UTC). Never -->
+<!-- name your own field EventId or OccurredOn: C# then silently drops the value you pass in. For -->
+<!-- the id of an Event, write e.g. DeletedEventId. -->
+
+| Field | Type | Origin |
+|---|---|---|
+| `<EntityId>` | `Guid` | data-model.md → `<Entity>.Id` |
+
+- **Content:** ids and values only — never entities, names, notes or other personal data.
+- **Origin:** sad.md §6 `<flow name>` → message `<publish ...>`.
 - **Backwards-compat policy:** additive-only — a new optional field is fine; removing or renaming
-  a field is a new version (`v<N+1>`). Subscribers must ignore unknown fields.
+  a field needs a new event.
 
 ## Idempotency & retry
 
-<!-- Pull these numbers from the §6 retry note and dead-letter branch — do not invent them. -->
+- **Idempotency:** handling the same event twice gives the same result as once — `<how: delete if it exists, upsert, or check a unique key>`.
+- **Retry:** none until the outbox exists; a failing handler is logged and traced, and doesn't stop the others.
+- **Dead-letter:** none until the outbox exists.
 
-- **Idempotency:** consumers dedupe on `event_id` (a redelivery carries the same id).
-- **Retry:** `<N>` attempts with exponential backoff.
-- **Dead-letter:** route to `<channel-name>.dlq` after `<N>` failed attempts; on-call drains it.
+## Where the record lives
 
-## Schema registry
-
-- Registry: `<url / repo path>` — where the canonical schema for each event version lives.
-- Validator: `<tool the repo already uses>` — detect it; do not assume one.
+- Record: `src/SeatingPlanner.Modules.<Publisher>.Contracts/IntegrationEvents/<EventName>.cs`
+- Handler: `src/SeatingPlanner.Modules.<Consumer>/IntegrationEvents/<EventName>Handler.cs`

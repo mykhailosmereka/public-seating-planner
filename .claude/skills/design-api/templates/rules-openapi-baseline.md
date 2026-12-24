@@ -12,22 +12,22 @@
 ## Hard rules
 
 - OpenAPI **3.1.0**. Nullability via `type: [string, null]`; `nullable: true` (3.0 style) is forbidden.
-- Every error response is the envelope `{code, message, details?}`. `code` is `module.error_name` in snake_case (`lesson.not_found`, `course.not_methodist`) — never free text like `{"error": "failed"}`.
-- One error `code` in the contract = one definition in the repo's error registry (constants / enum / sentinel module — whatever the repo uses), returning the **same string** the contract advertises.
+- Every error response is ProblemDetails (`application/problem+json`): `TypedResults.ValidationProblem` keyed by the camelCase request field for 400, `TypedResults.Problem` for the rest — never free text like `{"error": "failed"}`.
+- The handler returns exactly the statuses the contract lists. If one operation returns the same status for two reasons, agree with the user how the client tells them apart.
 - Shared types via `$ref` only; no inline duplicated schemas.
 - No `additionalProperties: true` on response shapes. Exception only by ADR (e.g. a polymorphic payload) and noted in the report.
-- No real PII in `example` blocks: `<name>@example.test`, `+380 00 000 00 00`, `Test User`.
+- No real PII in `example` blocks: `<name>@example.test`, `Test Attendee`.
 
 ## Defaults
 
-- URL versioning `/api/v1/...`; never `?v=2` query versioning.
-- `BearerAuth` global; a public endpoint declares explicit `security: []`.
-- Lists paginate by **cursor** (`?after=&before=&limit=`), wrapped in `{items, has_next, has_prev, next_cursor}`; never offset.
-- JSON keys snake_case. Schema names use the domain language of `data-model.md` (`Lesson`, `CreateLessonRequest`) — not a Go/TS/Python idiom, not a driver's error type.
-- A mutating endpoint behind a retry or an async actor requires an `Idempotency-Key` header (state the TTL).
-- Status by class: `400` validation, `401` no/invalid token, `403` not allowed, `404` existence-hiding, `409` state or uniqueness conflict, `429` rate limit, `5xx` server. Every `4xx`/`5xx` carries the envelope.
+- Paths are `/api/<resources>` with no version; changes are additive only. Versioning is decided when the mobile app starts.
+- `BearerAuth` global; only share links are public and declare explicit `security: []` (ADR-0005).
+- Lists paginate with `?page=&pageSize=` (default 25, max 100), wrapped in `{items, page, pageSize, totalCount}`. A short list may stay unpaged when the SAD says so.
+- JSON keys camelCase. Schema names use the domain language of `data-model.md` (`Event`, `CreateEventRequest`) — not a C# or EF type name, not a database error.
+- An `Idempotency-Key` header only when the PRD, the SAD or an ADR asks for safe client retries (state how long a key is remembered).
+- Statuses: `400` validation, including a duplicate name; `401` no/invalid token; `404` not found or someone else's data (never `403`, ADR-0007); `409` limit reached, stale save or read-only event; `429` rate limit; `5xx` server.
 
 ## Checks
 
-- `spectral lint docs/features/<slug>/contracts/openapi.yaml` is in the project's check target (`make check` or stack-equivalent).
+- Optional: `REDOCLY_TELEMETRY=off pnpm dlx @redocly/cli lint docs/features/<slug>/contracts/openapi.yaml`. It downloads the tool and is not part of `dotnet cake --target=lint`.
 - A change to the contract and the matching handler/client land in the same PR, with `api-sync-report.md` re-run (`--reconcile`) and its `**Verdict:**` at `PASS` or `PASS (with deferrals)`.
